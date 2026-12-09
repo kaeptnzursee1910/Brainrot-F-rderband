@@ -64,7 +64,8 @@ const MUTATIONS = [
 const LEVEL_MULT = [1, 2.5, 6, 15, 40];
 const MAX_LVL = 5;
 const BASE_SLOTS = 8;
-const OFFLINE_MAX_S = 7200;
+const OFFLINE_MAX_S = 7200;   // Offline-Einnahmen: höchstens 2 Stunden …
+const OFFLINE_RATE = 0.5;     // … zu 50 % des normalen Einkommens
 
 const UPGRADES = {
   luck:  { name: "🍀 Glück",            max: 10, cost: l => Math.round(500 * Math.pow(3, l)),
@@ -982,7 +983,7 @@ function openHelp() {
     <h2>❓ So funktioniert Brainrot-Fließband</h2>
     <ul>
       <li><b>Fließband:</b> Brainrots fahren von links nach rechts. <b>Antippen/Klicken = kaufen</b> (grüner Preis = leistbar).</li>
-      <li><b>Basis:</b> Jeder Brainrot verdient automatisch Lire pro Sekunde – auch offline (50 %, max. 2 h).</li>
+      <li><b>Basis:</b> Jeder Brainrot verdient automatisch Lire pro Sekunde. Geht der Bildschirm aus oder wechselst du die App, pausiert das Spiel (keine Diebe) – deine Brainrots verdienen in der Zeit aber offline weiter (50 %, max. 2 h).</li>
       <li><b>Fusion:</b> Einen Brainrot antippen, dann einen gleichen mit gleicher Stufe antippen – oder aufeinander ziehen → nächste Stufe (bis ★★★★★). <b>⚡ Auto-Fusion</b> erledigt alles auf einmal.</li>
       <li><b>Verschieben:</b> Antippen und dann einen freien Platz antippen (oder ziehen).</li>
       <li><b>Verkaufen:</b> 💰-Knopf auf dem Platz oder auf „💰 Verkaufen“ ziehen (50 % Wert).</li>
@@ -1058,16 +1059,18 @@ function normalizeState(d) {
   return st;
 }
 
-// Offline-Einnahmen (50 %, max. 2 h) seit dem letzten Speichern gutschreiben
-function applyOfflineGain() {
-  const away = (Date.now() - (Number(S.savedAt) || Date.now())) / 1000;
-  if (away <= 30) return;
-  const gain = totalIncome() * Math.min(away, OFFLINE_MAX_S) * 0.5;
+// Offline-Einnahmen für die Zeit seit "since" (ms) gutschreiben; gibt den Betrag zurück
+function applyOfflineGain(since) {
+  const away = (Date.now() - (Number(since) || Date.now())) / 1000;
+  if (away <= 30) return 0;
+  const gain = totalIncome() * Math.min(away, OFFLINE_MAX_S) * OFFLINE_RATE;
   if (gain > 0) {
     earn(gain);
     announce(`👋 Willkommen zurück! Deine Brainrots haben ₤ ${fmt(gain)} verdient.`, "good");
     log(`💤 Offline-Einnahmen: +₤ ${fmt(gain)}`);
+    save();
   }
+  return gain;
 }
 
 // Ganzen Spielstand ersetzen (z. B. nach dem Anmelden mit dem Konto-Spielstand)
@@ -1086,7 +1089,7 @@ function replaceState(d, withOffline = true) {
   updateToggles();
   renderShop();
   renderBase();
-  if (withOffline) applyOfflineGain();
+  if (withOffline) applyOfflineGain(S.savedAt);
   save();
 }
 
@@ -1146,9 +1149,9 @@ function loop(now) {
     return;
   }
 
-  // App/Tab war im Hintergrund: Einkommen nachzahlen (max. 2 h), Timer verschieben
+  // Lange Lücke (Bildschirm aus, App im Hintergrund): das Spiel stand still –
+  // keine Einnahmen nachzahlen, nur alle Timer verschieben
   if (dt > 2) {
-    earn(totalIncome() * Math.min(dt, OFFLINE_MAX_S));
     shiftTimers(dt * 1000, now);
     dt = 0;
   }
@@ -1171,8 +1174,10 @@ function loop(now) {
 /* =========================================================
    PAUSE
    ========================================================= */
-function setPaused(p) {
+function setPaused(p, reason = "") {
   if (p === paused) return;
+  const r = $("pauseReason");
+  if (r) { r.textContent = reason; r.classList.toggle("hidden", !reason); }
   paused = p;
   if (paused && dragFrom !== null) { press = null; cleanupDrag(); }
   document.body.classList.toggle("paused", paused);
@@ -1257,10 +1262,17 @@ document.addEventListener("keydown", () => musicUpdate());
 // Speichern, wenn die App in den Hintergrund geht (iOS feuert kein beforeunload)
 window.addEventListener("beforeunload", save);
 window.addEventListener("pagehide", save);
+let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") {
+    if (!paused) setPaused(true, "Pausiert, weil der Bildschirm aus war oder die App im Hintergrund lief.");
+    hiddenAt = Date.now();
     save();
     if (dragFrom !== null) { press = null; cleanupDrag(); }
+  } else if (hiddenAt) {
+    const gain = applyOfflineGain(hiddenAt);
+    hiddenAt = 0;
+    if (gain > 0 && paused) $("pauseStats").textContent = `+₤ ${fmt(gain)} offline verdient · jetzt ₤ ${fmt(S.money)}`;
   }
   musicUpdate();
 });
@@ -1311,7 +1323,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   for (let x = W - bw - 24; x > -bw; x -= bw + 44) spawnBeltItem(x, true);
 
   if (hadSave) {
-    applyOfflineGain();
+    applyOfflineGain(S.savedAt);
     log("💾 Spielstand geladen.");
   } else {
     log("🎬 Neues Spiel gestartet – kaufe deinen ersten Brainrot!");
