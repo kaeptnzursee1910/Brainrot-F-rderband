@@ -5,6 +5,14 @@
    ========================================================= */
 const $ = id => document.getElementById(id);
 
+// Kleine Ereignis-Schnittstelle: Erweiterungen (Erfolge, Aufgaben, Events …) hängen sich hier ein
+const HOOKS = {};
+function on(type, fn) { (HOOKS[type] = HOOKS[type] || []).push(fn); }
+function emit(type, data) {
+  for (const fn of HOOKS[type] || []) { try { fn(data); } catch (e) { console.error(e); } }
+}
+const reducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 const RARITIES = [
   { id: "common",    name: "Gewöhnlich",    w: 60 },
   { id: "rare",      name: "Selten",        w: 25 },
@@ -99,6 +107,9 @@ function defaultState() {
     stats: { bought: 0, merged: 0, stolen: 0, defended: 0, sold: 0, earned: 0 },
     sound: true,
     music: true,
+    sfxVol: 0.8,
+    musicVol: 0.6,
+    vibrate: true,
     voice: true,
     savedAt: Date.now()
   };
@@ -161,9 +172,19 @@ function spawnInterval() { return spawnIntervalBase(S.upg.tempo) / (ev.type === 
 function travelTime() { return 14 * Math.pow(0.9, S.upg.tempo) / (ev.type === "rush" ? 1.6 : 1); }
 function itemWidth() { return parseFloat(getComputedStyle(beltEl).getPropertyValue("--bw")) || 126; }
 
+const ANIMS = {
+  tralalero: "walk", trulimero: "walk", lirili: "walk", camelini: "walk", frigo: "walk", glorbo: "walk", pinguino: "walk",
+  tung: "swing", bobritto: "swing", assassino: "swing",
+  bombardiro: "fly", gusini: "fly", piccione: "fly", kosmonaut: "fly", vaca: "fly",
+  ballerina: "dance", chimpanzini: "dance", patapim: "dance",
+  reaktor: "swim", bananita: "swim", trippi: "swim", burbaloni: "swim",
+  ranocchio: "hop", boneca: "hop", gattino: "hop",
+  leone: "pulse", spaghettosauro: "pulse"
+};
 function creatureHTML(sp, mut, cls, delayIdx) {
   const delay = -((delayIdx === undefined ? Math.random() * 7 : delayIdx) * 0.17 % 1.4).toFixed(2);
-  return `<div class="creature ${cls || ""} mut-${MUTATIONS[mut].id}" style="animation-delay:${delay}s">` +
+  const an = ANIMS[sp.id] ? " an-" + ANIMS[sp.id] : "";
+  return `<div class="creature ${cls || ""}${an} mut-${MUTATIONS[mut].id}" style="animation-delay:${delay}s">` +
          `<img class="cimg" src="${sp.img}" alt="${sp.name}" draggable="false" data-sp="${sp.id}"></div>`;
 }
 function emojiHTML(sp) {
@@ -186,6 +207,7 @@ function discover(id, mut) {
 }
 
 function buzz(pattern) {
+  if (S.vibrate === false) return;
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* nicht unterstützt */ }
 }
 
@@ -207,8 +229,10 @@ function resumeAudio() {
     try { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* später nochmal */ }
   }
 }
+function sfxLevel() { return Math.max(0, Math.min(1, Number(S.sfxVol ?? 0.8))) * 1.25; }
+function musicLevel() { return Math.max(0, Math.min(1, Number(S.musicVol ?? 0.6))) * 1.3; }
 function tone(freq, dur, type = "square", vol = 0.08, delay = 0, slideTo = null) {
-  if (!S.sound) return;
+  if (!S.sound || !(S.sfxVol > 0)) return;
   const a = audio();
   if (!a) return;
   const t = a.currentTime + delay;
@@ -216,7 +240,7 @@ function tone(freq, dur, type = "square", vol = 0.08, delay = 0, slideTo = null)
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(Math.max(0.0001, vol * sfxLevel()), t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g);
   g.connect(a.destination);
@@ -301,7 +325,11 @@ function musicTick() {
     MUSIC.step = (MUSIC.step + 1) % (TUNE.length * 6);
   }
 }
-function musicShouldPlay() { return S.music && !paused && document.visibilityState === "visible"; }
+function musicShouldPlay() { return S.music && S.musicVol > 0 && !paused && document.visibilityState === "visible"; }
+function setMusicVolume() {
+  if (MUSIC.gain && actx && MUSIC.timer) MUSIC.gain.gain.setTargetAtTime(Math.max(0.0001, musicLevel()), actx.currentTime, 0.15);
+  musicUpdate();
+}
 function musicStart() {
   if (MUSIC.timer || !musicShouldPlay()) return;
   const a = audio();
@@ -310,7 +338,7 @@ function musicStart() {
   const g = MUSIC.gain.gain;
   g.cancelScheduledValues(a.currentTime);
   g.setValueAtTime(0.0001, a.currentTime);
-  g.exponentialRampToValueAtTime(0.8, a.currentTime + 1.2);   // sanft einblenden
+  g.exponentialRampToValueAtTime(Math.max(0.0001, musicLevel()), a.currentTime + 1.2);   // sanft einblenden
   MUSIC.nextTime = a.currentTime + 0.1;
   MUSIC.timer = setInterval(musicTick, 50);
 }
@@ -399,10 +427,35 @@ function closeModal() {
 }
 
 function updateToggles() {
-  $("btnSound").textContent = S.sound ? "🔊" : "🔇";
-  $("btnVoice").textContent = S.voice ? "🗣️" : "🤐";
-  const mb = $("btnMusic");
-  if (mb) { mb.textContent = "🎵"; mb.classList.toggle("off", !S.music); mb.title = S.music ? "Musik aus (B)" : "Musik an (B)"; }
+  if (modalOpen && $("modalBody").querySelector(".settings")) $("modalBody").innerHTML = settingsHTML();
+}
+
+/* ---------- Einstellungen ---------- */
+function settingsHTML() {
+  const pct = v => Math.round((Number(v) || 0) * 100);
+  const sw = (key, on) => `<button class="switch${on ? " on" : ""}" data-set="${key}" aria-pressed="${on}"></button>`;
+  return `<h2>⚙️ Einstellungen</h2><div class="settings">
+    <div class="setrow"><label>🎵 Musik</label>${sw("music", S.music)}</div>
+    <div class="setrow"><label for="setMusicVol">Lautstärke Musik</label><input id="setMusicVol" type="range" min="0" max="100" value="${pct(S.musicVol)}" data-vol="musicVol"><span class="val">${pct(S.musicVol)} %</span></div>
+    <div class="setrow"><label>🔊 Soundeffekte</label>${sw("sound", S.sound)}</div>
+    <div class="setrow"><label for="setSfxVol">Lautstärke Effekte</label><input id="setSfxVol" type="range" min="0" max="100" value="${pct(S.sfxVol)}" data-vol="sfxVol"><span class="val">${pct(S.sfxVol)} %</span></div>
+    <div class="setrow"><label>🗣️ Sprachausgabe</label>${sw("voice", S.voice)}</div>
+    <div class="setrow"><label>📳 Vibration</label>${sw("vibrate", S.vibrate !== false)}</div>
+    ${HOOKS.settingsRows ? HOOKS.settingsRows.map(f => f()).join("") : ""}
+  </div>
+  <p class="statsline">Tasten: M = Effekte an/aus · B = Musik an/aus</p>`;
+}
+function openSettings() { openModal(settingsHTML()); }
+function toggleSetting(key) {
+  if (key === "vibrate") S.vibrate = S.vibrate === false;
+  else S[key] = !S[key];
+  if (key === "voice" && !S.voice && "speechSynthesis" in window) speechSynthesis.cancel();
+  if (key === "sound" && S.sound) SFX.pick();
+  if (key === "vibrate" && S.vibrate) buzz(30);
+  emit("setting", key);
+  musicUpdate();
+  updateToggles();
+  save();
 }
 
 /* =========================================================
@@ -501,6 +554,9 @@ function buy(it, e) {
   S.stats.bought++;
   const isNew = discover(it.sp.id, it.mut);
 
+  const fromCreature = it.el.querySelector(".creature");
+  const fromRect = fromCreature ? fromCreature.getBoundingClientRect() : null;
+  const flyClone = fromCreature ? fromCreature.cloneNode(true) : null;
   it.el.remove();
   belt.splice(belt.indexOf(it), 1);
 
@@ -514,6 +570,8 @@ function buy(it, e) {
     log(`📖 Neu entdeckt: ${it.sp.name}`);
   }
   renderBase();
+  if (flyClone && fromRect) flyToSlot(flyClone, fromRect, free);
+  emit("buy", { sp: it.sp, mut: it.mut, isNew });
 }
 
 function deny(msg, it, e) {
@@ -592,6 +650,10 @@ function dropOn(from, to) {
     sayName(sp, 1.4, 1.1);
     log(`✨ Fusion: ${sp.name} → Stufe ${res.lvl}`);
     if (res.lvl === MAX_LVL) announce(`🌟 MAX-STUFE: ${sp.name} ★★★★★`, "good");
+    renderBase();
+    mergeFx(to, res.lvl);
+    emit("merge", { sp, lvl: res.lvl, count: 1 });
+    return;
   } else {
     S.slots[from] = B;
     S.slots[to] = A;
@@ -599,8 +661,9 @@ function dropOn(from, to) {
   renderBase();
 }
 
-function autoMerge() {
+function autoMerge(quiet = false) {
   let merged = 0, again = true;
+  const targets = [];
   while (again) {
     again = false;
     outer:
@@ -611,6 +674,7 @@ function autoMerge() {
         if (canMerge(S.slots[i], S.slots[j])) {
           mergeInto(i, j);
           merged++;
+          targets.push(i);
           again = true;
           break outer;
         }
@@ -623,10 +687,13 @@ function autoMerge() {
     log(`⚡ Auto-Fusion: ${merged}× fusioniert.`);
     selected = null;
     renderBase();
-  } else {
+    [...new Set(targets)].forEach(i => { const b = S.slots[i]; if (b) mergeFx(i, b.lvl); });
+    targets.forEach(i => { const b = S.slots[i]; if (b) emit("merge", { sp: SP[b.id], lvl: b.lvl, count: 1 }); });
+  } else if (!quiet) {
     SFX.deny();
     log("⚡ Keine passenden Paare zum Fusionieren.");
   }
+  return merged;
 }
 
 function sell(i) {
@@ -994,7 +1061,7 @@ function openHelp() {
       <li><b>Index:</b> Jede neu entdeckte Art gibt dauerhaft +2 % Einkommen.</li>
       <li><b>Rebirth:</b> Neustart mit dauerhaft +50 % Einkommen.</li>
       <li><b>Konto 👤 & Bestenliste 🏆:</b> Mit Spielername und Passwort anmelden – dann wird dein Spielstand im Konto gespeichert, du kannst auf jedem Gerät weiterspielen und dich mit anderen messen.</li>
-      <li><b>Musik 🎵:</b> eine eigene Tarantella läuft im Hintergrund – mit 🎵 ein- und ausschalten. Beim Tralalero-Ansturm wird sie schneller, beim Tung-Tung-Turbo höher.</li>
+      <li><b>Musik 🎵:</b> eine eigene Tarantella läuft im Hintergrund – Lautstärke und An/Aus unter ⚙️ Einstellungen. Beim Tralalero-Ansturm wird sie schneller, beim Tung-Tung-Turbo höher.</li>
       <li><b>Pause ⏸️:</b> hält das ganze Spiel an – Fließband, Einkommen, Diebe und Ereignisse.</li>
       ${install}
     </ul>
@@ -1161,7 +1228,9 @@ function loop(now) {
   updateThief(now, dt * 1000);
   updateEvents(now);
 
-  $("money").textContent = "₤ " + fmt(S.money);
+  $("money").textContent = "₤ " + fmt(moneyDisplay(dt));
+  coinTick(dt);
+  emit("frame", dt);
 
   uiAcc += dt;
   if (uiAcc >= 0.25) { uiAcc = 0; uiTick(now); }
@@ -1169,6 +1238,114 @@ function loop(now) {
   if (saveAcc >= 15) { saveAcc = 0; save(); }
 
   requestAnimationFrame(loop);
+}
+
+/* =========================================================
+   EFFEKTE (Flug in die Basis, Fusion, Münzen)
+   ========================================================= */
+function slotEl(i) { return baseEl.querySelector(`.slot[data-i="${i}"]`); }
+function popSlot(i) {
+  const el = slotEl(i);
+  if (!el) return;
+  el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+}
+function flyToSlot(clone, fromRect, i) {
+  const target = slotEl(i);
+  const tc = target && target.querySelector(".creature");
+  if (!tc || reducedMotion() || !clone.animate) { popSlot(i); return; }
+  const to = tc.getBoundingClientRect();
+  clone.classList.add("flyer");
+  clone.style.width = fromRect.width + "px";
+  clone.style.height = fromRect.height + "px";
+  clone.style.animation = "none";
+  document.body.appendChild(clone);
+  tc.style.visibility = "hidden";
+  const x0 = fromRect.left, y0 = fromRect.top;
+  const dx = to.left + to.width / 2 - (x0 + fromRect.width / 2), dy = to.top + to.height / 2 - (y0 + fromRect.height / 2);
+  const sc = to.width / fromRect.width;
+  const anim = clone.animate([
+    { transform: `translate(${x0}px,${y0}px) scale(1)` },
+    { transform: `translate(${x0 + dx * 0.45}px,${y0 + Math.min(dy * 0.45, 0) - 70}px) scale(1.35) rotate(-12deg)`, offset: 0.45 },
+    { transform: `translate(${x0 + dx}px,${y0 + dy}px) scale(${sc}) rotate(0deg)` }
+  ], { duration: 600, easing: "cubic-bezier(.45,0,.4,1)" });
+  const done = () => {
+    clone.remove();
+    const t2 = slotEl(i), c2 = t2 && t2.querySelector(".creature");
+    if (c2) c2.style.visibility = "";
+    popSlot(i);
+  };
+  anim.onfinish = done;
+  anim.oncancel = done;
+}
+function burst(x, y, opts = {}) {
+  if (reducedMotion()) return;
+  const n = opts.count || 14, colors = opts.colors || ["#ffd23f", "#ff2d6f", "#3ddc84", "#4dd0ff", "#fff"];
+  for (let k = 0; k < n; k++) {
+    const d = document.createElement("div");
+    d.className = "spark" + (opts.stars ? " star" : "");
+    if (opts.stars) d.textContent = ["⭐", "✨", "🌟"][k % 3];
+    else d.style.background = colors[k % colors.length];
+    document.body.appendChild(d);
+    const a = Math.random() * Math.PI * 2, r = (opts.radius || 70) * (0.5 + Math.random() * 0.7);
+    d.animate([
+      { transform: `translate(${x}px,${y}px) scale(1)`, opacity: 1 },
+      { transform: `translate(${x + Math.cos(a) * r}px,${y + Math.sin(a) * r + 20}px) scale(.3)`, opacity: 0 }
+    ], { duration: 550 + Math.random() * 350, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = () => d.remove();
+  }
+}
+function shake(strength = 6) {
+  const m = document.querySelector(".main");
+  if (!m || reducedMotion() || !m.animate) return;
+  m.animate([{ transform: "translate(0,0)" }, { transform: `translate(${-strength}px,${strength / 2}px)` }, { transform: `translate(${strength}px,${-strength / 2}px)` },
+    { transform: `translate(${-strength / 2}px,0)` }, { transform: "translate(0,0)" }], { duration: 320 });
+}
+function mergeFx(i, lvl) {
+  popSlot(i);
+  const el = slotEl(i);
+  if (!el) return;
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const max = lvl >= MAX_LVL;
+  burst(x, y, { count: max ? 26 : 14, radius: max ? 120 : 70, colors: max ? ["#ffd23f", "#fff3a0", "#ffb300"] : undefined });
+  if (max) burst(x, y, { count: 10, radius: 140, stars: true });
+  shake(max ? 9 : 5);
+}
+// Münzen fliegen von den Brainrots zur Lire-Anzeige
+let coinAcc = 0, coinsInFlight = 0;
+function coinTick(dt) {
+  coinAcc += dt;
+  if (coinAcc < 2.2 || paused || modalOpen || baseIncome <= 0 || reducedMotion()) return;
+  coinAcc = 0;
+  const occ = [];
+  S.slots.forEach((b, i) => { if (b && !(thief && thief.slot === i)) occ.push(i); });
+  if (!occ.length || coinsInFlight > 4) return;
+  const el = slotEl(occ[Math.floor(Math.random() * occ.length)]);
+  const target = $("money");
+  if (!el || !target) return;
+  const a = el.getBoundingClientRect(), b = target.getBoundingClientRect();
+  if (a.bottom < 0 || a.top > window.innerHeight) return;     // nur sichtbare Plätze
+  const c = document.createElement("div");
+  c.className = "coin emoji";
+  c.textContent = "🪙";
+  document.body.appendChild(c);
+  coinsInFlight++;
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height * 0.3, x1 = b.left + b.width / 2, y1 = b.top + b.height / 2;
+  c.animate([
+    { transform: `translate(${x0}px,${y0}px) scale(.6)`, opacity: 0 },
+    { transform: `translate(${x0}px,${y0 - 30}px) scale(1)`, opacity: 1, offset: 0.2 },
+    { transform: `translate(${x1}px,${y1}px) scale(.7)`, opacity: 0.9 }
+  ], { duration: 900, easing: "cubic-bezier(.5,0,.6,1)" }).onfinish = () => {
+    c.remove(); coinsInFlight--;
+    const st = target.closest(".stat");
+    if (st) { st.classList.remove("bump"); void st.offsetWidth; st.classList.add("bump"); }
+  };
+}
+// Lire-Anzeige zählt sanft hoch statt zu springen
+let shownMoney = null;
+function moneyDisplay(dt) {
+  if (shownMoney === null || S.money < shownMoney || !isFinite(shownMoney)) shownMoney = S.money;
+  else shownMoney += (S.money - shownMoney) * Math.min(1, dt * 6);
+  if (S.money - shownMoney < Math.max(1, S.money * 0.0005)) shownMoney = S.money;
+  return shownMoney;
 }
 
 /* =========================================================
@@ -1214,21 +1391,27 @@ $("rebirth").addEventListener("click", e => { if (e.target.closest("#btnRebirth"
 $("btnLock").addEventListener("click", lockBase);
 $("btnPause").addEventListener("click", togglePause);
 $("btnResume").addEventListener("click", () => setPaused(false));
-$("btnMerge").addEventListener("click", autoMerge);
+$("btnMerge").addEventListener("click", () => autoMerge());
 $("btnIndex").addEventListener("click", openIndex);
 $("btnHelp").addEventListener("click", openHelp);
-$("btnSound").addEventListener("click", () => { S.sound = !S.sound; updateToggles(); save(); });
-function toggleMusic() {
-  S.music = !S.music;
-  updateToggles();
-  musicUpdate();
-  save();
-}
-$("btnMusic").addEventListener("click", toggleMusic);
-$("btnVoice").addEventListener("click", () => {
-  S.voice = !S.voice;
-  if (!S.voice && "speechSynthesis" in window) speechSynthesis.cancel();
-  updateToggles();
+function toggleMusic() { toggleSetting("music"); }
+$("btnSettings").addEventListener("click", openSettings);
+$("modal").addEventListener("click", e => {
+  const b = e.target.closest("[data-set]");
+  if (b) toggleSetting(b.dataset.set);
+});
+$("modal").addEventListener("input", e => {
+  const r = e.target.closest("[data-vol]");
+  if (!r) return;
+  S[r.dataset.vol] = Number(r.value) / 100;
+  const v = r.parentNode.querySelector(".val");
+  if (v) v.textContent = r.value + " %";
+  if (r.dataset.vol === "musicVol") setMusicVolume();
+});
+$("modal").addEventListener("change", e => {
+  const r = e.target.closest("[data-vol]");
+  if (!r) return;
+  if (r.dataset.vol === "sfxVol") SFX.buy();
   save();
 });
 $("modalClose").addEventListener("click", closeModal);
@@ -1251,7 +1434,7 @@ document.addEventListener("keydown", e => {
   if (k === "l") lockBase();
   else if (k === "f") autoMerge();
   else if (k === "i") { if (modalOpen) closeModal(); else openIndex(); }
-  else if (k === "m") { S.sound = !S.sound; updateToggles(); }
+  else if (k === "m") toggleSetting("sound");
   else if (k === "b") toggleMusic();
 });
 
@@ -1332,4 +1515,25 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 
   last = performance.now();
   requestAnimationFrame(loop);
+  hideLoader();
+  emit("ready", { hadSave });
 })();
+
+// Ladebildschirm: wartet, bis die Figurenbilder geladen sind (höchstens 2,5 s)
+function hideLoader() {
+  const el = $("loader"), bar = $("loaderBar");
+  if (!el) return;
+  let done = 0;
+  const imgs = SPECIES.map(sp => sp.img);
+  const finish = () => { el.classList.add("done"); setTimeout(() => el.remove(), 600); };
+  const timer = setTimeout(finish, 2500);
+  imgs.forEach(src => {
+    const im = new Image();
+    im.onload = im.onerror = () => {
+      done++;
+      if (bar) bar.style.width = Math.round(done / imgs.length * 100) + "%";
+      if (done === imgs.length) { clearTimeout(timer); setTimeout(finish, 250); }
+    };
+    im.src = src;
+  });
+}

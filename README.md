@@ -27,9 +27,9 @@ Danach startet das Spiel im Vollbild mit eigenem Icon und funktioniert auch **of
 | Dieb verjagen | Dieb schnell mehrfach antippen | Klicken |
 | Basis sperren | 🔒 Sperren | `L` |
 | Auto-Fusion | ⚡ Auto-Fusion | `F` |
-| Index / Ton | 📖 / 🔊 | `I` / `M` |
+| Index | 📖 | `I` |
+| Einstellungen (Musik, Effekte, Stimme, Vibration) | ⚙️ | `M` = Effekte, `B` = Musik |
 | Pause | ⏸️ | `P` |
-| Musik an/aus | 🎵 | `B` |
 | Konto / Bestenliste | 👤 / 🏆 | – |
 
 ## Funktionen

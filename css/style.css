@@ -244,3 +244,56 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 18px;o
   :root{--bh:174px}
   .bitem .creature{width:50px;height:50px;font-size:36px;line-height:50px}
 }
+
+/* ---------- Spielgefühl: Ladebildschirm, Animationen, Effekte ---------- */
+.loader{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#5b1a7a,#1a0b2e 70%);transition:opacity .5s}
+.loader.done{opacity:0;pointer-events:none}
+.loader-box{text-align:center;width:min(320px,80vw)}
+.loader-logo{width:120px;height:120px;border-radius:28px;animation:loaderBounce 1s ease-in-out infinite;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+@keyframes loaderBounce{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-14px) rotate(4deg)}}
+.loader-title{font-size:26px;font-weight:900;margin:18px 0 14px;text-shadow:3px 3px 0 #ff2d6f}
+.loader-title span{color:var(--accent)}
+.loader-bar{height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.loader-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff2d6f);transition:width .2s}
+.loader-txt{color:var(--muted);font-size:13px;margin-top:10px}
+
+/* eigene Bewegungen je Figur */
+.creature.an-walk{animation:anWalk .9s ease-in-out infinite}
+@keyframes anWalk{0%,100%{transform:translate(-3px,0) rotate(-3deg)}25%{transform:translate(0,-4px)}50%{transform:translate(3px,0) rotate(3deg)}75%{transform:translate(0,-4px)}}
+.creature.an-swing{animation:anSwing 1.1s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes anSwing{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(12deg) translateY(-2px)}}
+.creature.an-fly{animation:anFly 2s ease-in-out infinite}
+@keyframes anFly{0%,100%{transform:translateY(2px) rotate(-4deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+.creature.an-dance{animation:anDance 1.2s ease-in-out infinite}
+@keyframes anDance{0%,100%{transform:rotate(-8deg) translateY(0)}25%{transform:rotate(0) translateY(-7px) scaleX(-1)}50%{transform:rotate(8deg) translateY(0) scaleX(-1)}75%{transform:rotate(0) translateY(-7px)}}
+.creature.an-swim{animation:anSwim 1.6s ease-in-out infinite}
+@keyframes anSwim{0%,100%{transform:translate(-3px,1px) rotate(-6deg)}50%{transform:translate(3px,-3px) rotate(6deg)}}
+.creature.an-hop{animation:anHop .8s ease-in-out infinite}
+@keyframes anHop{0%,100%{transform:translateY(0) scaleY(1)}40%{transform:translateY(-9px) scaleY(1.05)}80%{transform:translateY(0) scaleY(.92)}}
+.creature.an-pulse{animation:anPulse 1.4s ease-in-out infinite}
+@keyframes anPulse{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.08) rotate(3deg)}}
+
+.flyer{position:fixed;left:0;top:0;z-index:70;pointer-events:none;will-change:transform}
+.slot.pop{animation:slotPop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes slotPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.spark{position:fixed;z-index:75;pointer-events:none;width:9px;height:9px;border-radius:50%;left:0;top:0;will-change:transform,opacity}
+.spark.star{width:auto;height:auto;border-radius:0;font-size:16px;line-height:1}
+.coin{position:fixed;z-index:65;pointer-events:none;left:0;top:0;font-size:18px;line-height:1;will-change:transform}
+.stat.bump{animation:statBump .35s ease-out}
+@keyframes statBump{50%{transform:scale(1.08);box-shadow:0 0 18px var(--accent)}}
+
+/* Einstellungen */
+.settings{display:flex;flex-direction:column;gap:14px;max-width:420px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05)}
+.setrow label{font-weight:700}
+.setrow input[type=range]{width:min(200px,45vw);accent-color:var(--accent)}
+.setrow .val{min-width:42px;text-align:right;color:var(--muted);font-size:13px}
+.switch{position:relative;width:52px;height:30px;flex-shrink:0;border-radius:15px;border:0;background:#555;cursor:pointer;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.switch.on{background:var(--good)}
+.switch.on::after{left:25px}
+
+@media (prefers-reduced-motion: reduce){
+  .creature,.creature[class*="an-"]{animation:none!important}
+  .slot.pop,.stat.bump{animation:none!important}
+}
