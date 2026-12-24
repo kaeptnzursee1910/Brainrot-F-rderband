@@ -44,6 +44,8 @@ const SPECIES = [
   { id: "leone",       name: "Leone Saponetto",        body: "🦁", acc: "🧼", r: 2, price: 16000,  inc: 250 },
   { id: "frigo",       name: "Frigo Camelo",           body: "🐪", acc: "🧊", r: 2, price: 22000,  inc: 330 },
   { id: "glorbo",      name: "Glorbo Fruttodrillo",    body: "🐊", acc: "🍉", r: 2, price: 30000,  inc: 420 },
+  { id: "pupazzo",     name: "Pupazzo Espressino",     body: "⛄", acc: "☕", r: 2, price: 24000,  inc: 420, season: "xmas" },
+  { id: "renna",       name: "Renna Panettona",        body: "🦌", acc: "🎄", r: 3, price: 120000, inc: 1900, season: "xmas" },
   { id: "gusini",      name: "Bombombini Gusini",      body: "🦆", acc: "✈️", r: 3, price: 40000,  inc: 550 },
   { id: "tralalero",   name: "Tralalero Tralala",      body: "🦈", acc: "👟", r: 3, price: 80000,  inc: 1000 },
   { id: "pinguino",    name: "Pinguino Gelatino",      body: "🐧", acc: "🍦", r: 3, price: 140000, inc: 1600 },
@@ -66,13 +68,18 @@ const SPECIES = [
 for (const s of SPECIES) if (!s.img) s.img = `img/characters/${s.id}.svg`;
 const SP = Object.fromEntries(SPECIES.map(s => [s.id, s]));
 
-// Reihenfolge = aufsteigender Wert (wichtig für Math.max bei Fusion)
+// Reihenfolge nie ändern: Spielstände speichern die Position. Neue Mutationen nur anhängen.
 const MUTATIONS = [
   { id: "normal",  name: "",           mult: 1,  priceMult: 1,   chance: 0 },
   { id: "gold",    name: "Gold",       mult: 2,  priceMult: 1.5, chance: 0.07 },
   { id: "diamond", name: "Diamant",    mult: 4,  priceMult: 3,   chance: 0.02 },
   { id: "rainbow", name: "Regenbogen", mult: 10, priceMult: 6,   chance: 0.004 }
 ];
+
+MUTATIONS.push({ id: "xmas", name: "Weihnachten", mult: 6, priceMult: 4, chance: 0.03, season: "xmas" });
+// Weihnachtszeit: 1. Dezember bis 6. Januar
+function isXmas(d = new Date()) { return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); }
+function inSeason(x) { return !x.season || (x.season === "xmas" && isXmas()); }
 
 const LEVEL_MULT = [1, 2.5, 6, 15, 40];
 const MAX_LVL = 5;
@@ -88,8 +95,27 @@ const UPGRADES = {
   tempo: { name: "⚙️ Fließband-Turbo",  max: 8,  cost: l => Math.round(200 * Math.pow(2.6, l)),
            desc: l => `Neuer Brainrot alle ${spawnIntervalBase(l).toFixed(2).replace(".", ",")} s` },
   alarm: { name: "🚨 Alarmanlage",      max: 4,  cost: l => Math.round(1500 * Math.pow(5, l)),
-           desc: l => `Dieb: ${Math.max(1, 5 - l)} Klicks nötig, ${(6 + 1.5 * l).toFixed(1).replace(".", ",")} s Zeit` }
+           desc: l => `Dieb: ${Math.max(1, 5 - l)} Klicks nötig, ${(6 + 1.5 * l).toFixed(1).replace(".", ",")} s Zeit` },
+  tower: { name: "🗼 Abwehrturm",       max: 3,  cost: l => Math.round(10000 * Math.pow(6, l)),
+           desc: l => `Verjagt Diebe zu ${Math.round(towerChance(l + 1) * 100)} % von allein (Bosse nicht)` },
+  fuse:  { name: "🤖 Fusions-Roboter",  max: 1,  cost: () => 25000,
+           desc: () => "Fusioniert passende Paare alle 5 s automatisch" },
+  buyer: { name: "🛒 Einkaufs-Roboter", max: 3,  cost: l => Math.round(50000 * Math.pow(6, l)),
+           desc: l => `Kauft automatisch ab „${RARITIES[buyerMinRarity(l + 1)].name}“` }
 };
+function towerChance(l) { return [0, 0.2, 0.35, 0.5][l] || 0; }
+function buyerMinRarity(l) { return [9, 4, 3, 2][l]; }          // Stufe 1: Mythisch+, 2: Legendär+, 3: Episch+
+
+// Fähigkeiten: wirken, solange mindestens eine dieser Figuren in der Basis steht
+const ABILITIES = {
+  tung:       "Diebe brauchen 1 Klick weniger",
+  bombardiro: "2 s mehr Zeit gegen Diebe",
+  tralalero:  "Mutationen 1,5× so häufig",
+  ballerina:  "Fließband liefert 15 % schneller",
+  patapim:    "+5 % Einkommen",
+  vaca:       "+10 % Offline-Einnahmen"
+};
+function hasAbility(id) { return S.slots.some(b => b && b.id === id); }
 
 const EVENTS = {
   goldrain: { name: "🌟 Goldregen: Mutationen ×3", dur: 30000, start() { say("Pioggia d'oro!"); } },
@@ -106,7 +132,8 @@ function defaultState() {
   return {
     money: 100,
     slots: Array(BASE_SLOTS).fill(null),
-    upg: { luck: 0, slots: 0, tempo: 0, alarm: 0 },
+    upg: { luck: 0, slots: 0, tempo: 0, alarm: 0, tower: 0, fuse: 0, buyer: 0 },
+    autoBuy: true, autoFuse: true,   // Schalter für die gekauften Automatik-Upgrades
     rebirths: 0,
     index: {},
     stats: { bought: 0, merged: 0, stolen: 0, defended: 0, sold: 0, earned: 0 },
@@ -174,13 +201,13 @@ function slotCount() { return BASE_SLOTS + S.upg.slots + rs("slots"); }
 function incomeOf(b) { return b ? SP[b.id].inc * MUTATIONS[b.mut].mult * LEVEL_MULT[b.lvl - 1] : 0; }
 function sellValue(b) { return Math.round(0.5 * SP[b.id].price * Math.pow(2, b.lvl - 1) * MUTATIONS[b.mut].priceMult); }
 function discoveredCount() { return SPECIES.filter(s => S.index[s.id] && S.index[s.id].some(Boolean)).length; }
-function permMult() { return (1 + 0.5 * S.rebirths) * (1 + 0.02 * discoveredCount()) * (1 + 0.1 * rs("income")); }
+function permMult() { return (1 + 0.5 * S.rebirths) * (1 + 0.02 * discoveredCount()) * (1 + 0.1 * rs("income")) * (hasAbility("patapim") ? 1.05 : 1); }
 function eventMult() { return ev.type === "turbo" ? 2 : 1; }
 function recalc() { baseIncome = S.slots.reduce((s, b) => s + incomeOf(b), 0); }
 function totalIncome() { return baseIncome * permMult() * eventMult(); }
 
 function spawnIntervalBase(l) { return 2.0 * Math.pow(0.88, l); }
-function spawnInterval() { return spawnIntervalBase(S.upg.tempo) / (ev.type === "rush" ? 2 : 1); }
+function spawnInterval() { return spawnIntervalBase(S.upg.tempo) / (ev.type === "rush" ? 2 : 1) / (hasAbility("ballerina") ? 1.15 : 1); }
 function travelTime() { return 14 * Math.pow(0.9, S.upg.tempo) / (ev.type === "rush" ? 1.6 : 1); }
 function itemWidth() { return parseFloat(getComputedStyle(beltEl).getPropertyValue("--bw")) || 126; }
 
@@ -191,6 +218,7 @@ const ANIMS = {
   ballerina: "dance", chimpanzini: "dance", patapim: "dance",
   reaktor: "swim", bananita: "swim", trippi: "swim", burbaloni: "swim",
   ranocchio: "hop", boneca: "hop", gattino: "hop",
+  pupazzo: "hop", renna: "walk",
   leone: "pulse", spaghettosauro: "pulse"
 };
 function creatureHTML(sp, mut, cls, delayIdx) {
@@ -212,7 +240,7 @@ document.addEventListener("error", e => {
 }, true);
 
 function discover(id, mut) {
-  if (!Array.isArray(S.index[id])) S.index[id] = [false, false, false, false];
+  if (!Array.isArray(S.index[id])) S.index[id] = MUTATIONS.map(() => false);
   const isNew = !S.index[id].some(Boolean);
   S.index[id][mut] = true;
   return isNew;
@@ -321,7 +349,9 @@ function musicPlayStep(step, t) {
   if (pos === 0) mNote(root, t, d * 2.6, "triangle", 0.09);
   if (pos === 3) mNote(root + 7, t, d * 2.6, "triangle", 0.07);
   if (pos === 1 || pos === 2 || pos === 4 || pos === 5) triad.forEach(n => mNote(n, t, d * 0.5, "triangle", 0.012));
-  mTick(t, pos === 0 || pos === 3 ? 0.05 : 0.018);
+  const xmas = isXmas();
+  if (xmas && m !== null && pos % 3 === 0) mNote(m + 12, t, d * 4, "sine", 0.03);   // Glocken
+  mTick(t, (pos === 0 || pos === 3 ? 0.05 : 0.018) * (xmas ? 1.8 : 1));              // Schellen
 }
 let lastResumeTry = 0;
 function musicTick() {
@@ -454,7 +484,8 @@ function settingsHTML() {
     <div class="setrow"><label for="setSfxVol">Lautstärke Effekte</label><input id="setSfxVol" type="range" min="0" max="100" value="${pct(S.sfxVol)}" data-vol="sfxVol"><span class="val">${pct(S.sfxVol)} %</span></div>
     <div class="setrow"><label>🗣️ Sprachausgabe</label>${sw("voice", S.voice)}</div>
     <div class="setrow"><label>📳 Vibration</label>${sw("vibrate", S.vibrate !== false)}</div>
-    ${HOOKS.settingsRows ? HOOKS.settingsRows.map(f => f()).join("") : ""}
+    ${S.upg.buyer ? `<div class="setrow"><label>🛒 Einkaufs-Roboter</label>${sw("autoBuy", S.autoBuy)}</div>` : ""}
+    ${S.upg.fuse ? `<div class="setrow"><label>🤖 Fusions-Roboter</label>${sw("autoFuse", S.autoFuse)}</div>` : ""}
   </div>
   <p class="statsline">Tasten: M = Effekte an/aus · B = Musik an/aus</p>`;
 }
@@ -487,10 +518,11 @@ function rollRarity() {
 }
 
 function rollMutation() {
-  const f = ev.type === "goldrain" ? 3 : 1;
+  const f = (ev.type === "goldrain" ? 3 : 1) * (hasAbility("tralalero") ? 1.5 : 1);
   const r = Math.random();
   let acc = 0;
   for (let i = MUTATIONS.length - 1; i >= 1; i--) {
+    if (!inSeason(MUTATIONS[i])) continue;
     acc += MUTATIONS[i].chance * f;
     if (r < acc) return i;
   }
@@ -500,7 +532,7 @@ function rollMutation() {
 function spawnBeltItem(x = null, quiet = false) {
   if (x === null) x = -(itemWidth() + 4);
   const r = rollRarity();
-  const pool = SPECIES.filter(s => s.r === r);
+  const pool = SPECIES.filter(s => s.r === r && inSeason(s));
   const sp = pool[Math.floor(Math.random() * pool.length)];
   const mut = rollMutation();
   const m = MUTATIONS[mut];
@@ -600,14 +632,14 @@ function deny(msg, it, e) {
    ========================================================= */
 function renderBase() {
   recalc();
-  if (selected !== null && (!S.slots[selected] || selected >= S.slots.length || (thief && thief.slot === selected))) selected = null;
+  if (selected !== null && (!S.slots[selected] || selected >= S.slots.length || isRobbed(selected))) selected = null;
   if (dragFrom !== null) { pendingRender = true; return; }
   const pm = permMult();
   const sel = selected !== null ? S.slots[selected] : null;
   baseEl.innerHTML = S.slots.map((b, i) => {
     if (!b) return `<div class="slot empty${sel ? " target" : ""}" data-i="${i}"><span>${sel ? "hierher" : "frei"}</span></div>`;
     const sp = SP[b.id], r = RARITIES[sp.r], m = MUTATIONS[b.mut];
-    const robbed = thief && thief.slot === i;
+    const robbed = isRobbed(i);
     const cls = (i === selected ? " selected" : "") + (sel && i !== selected && canMerge(sel, b) ? " can-merge" : "");
     return `<div class="slot r-${r.id}${cls}" data-i="${i}" ` +
       `title="${sp.name} – ${r.name}${m.name ? " · " + m.name : ""} · Stufe ${b.lvl} · Verkaufswert ₤ ${fmt(sellValue(b))}">` +
@@ -616,7 +648,7 @@ function renderBase() {
       `<div class="sname">${sp.name}</div>` +
       `<div class="slvl">${"★".repeat(b.lvl)}${"☆".repeat(MAX_LVL - b.lvl)}</div>` +
       `<div class="sinc">+${fmt(incomeOf(b) * pm)}/s</div>` +
-      (robbed ? `<div class="thief"><div class="thief-face emoji">🦹</div><div class="thief-txt">${isTouch ? "Tipp" : "Klick"}! ×${thief.clicks}</div><div class="thief-bar"><i></i></div></div>` : "") +
+      (robbed ? `<div class="thief${thief.boss ? " boss" : ""}"><div class="thief-face emoji">${thief.boss ? "👹" : "🦹"}</div><div class="thief-txt">${isTouch ? "Tipp" : "Klick"}! ×${thief.clicks}</div><div class="thief-bar"><i></i></div></div>` : "") +
       `</div>`;
   }).join("");
   $("slotInfo").textContent = `${S.slots.filter(Boolean).length}/${S.slots.length}`;
@@ -640,7 +672,7 @@ function canMerge(a, b) { return a && b && a.id === b.id && a.lvl === b.lvl && a
 
 function mergeInto(target, source) {
   const a = S.slots[source], b = S.slots[target];
-  S.slots[target] = { id: a.id, mut: Math.max(a.mut, b.mut), lvl: a.lvl + 1 };
+  S.slots[target] = { id: a.id, mut: MUTATIONS[a.mut].mult >= MUTATIONS[b.mut].mult ? a.mut : b.mut, lvl: a.lvl + 1 };
   S.slots[source] = null;
   S.stats.merged++;
   return S.slots[target];
@@ -649,7 +681,7 @@ function mergeInto(target, source) {
 function dropOn(from, to) {
   const A = S.slots[from], B = S.slots[to];
   if (from === to || !A) { renderBase(); return; }
-  if (thief && (thief.slot === from || thief.slot === to)) {
+  if (isRobbed(from) || isRobbed(to)) {
     SFX.deny();
     announce("🦹 Erst den Dieb verjagen!", "bad");
     renderBase();
@@ -683,7 +715,7 @@ function autoMerge(quiet = false) {
     for (let i = 0; i < S.slots.length; i++) {
       if (!S.slots[i] || S.slots[i].lvl >= MAX_LVL) continue;
       for (let j = i + 1; j < S.slots.length; j++) {
-        if (thief && thief.slot === j) continue;
+        if (isRobbed(j) || isRobbed(i)) continue;
         if (canMerge(S.slots[i], S.slots[j])) {
           mergeInto(i, j);
           merged++;
@@ -712,7 +744,7 @@ function autoMerge(quiet = false) {
 function sell(i) {
   const b = S.slots[i];
   if (!b) return;
-  if (thief && thief.slot === i) { SFX.deny(); return; }
+  if (isRobbed(i)) { SFX.deny(); return; }
   const sp = SP[b.id];
   const v = sellValue(b);
   if (sp.r >= 3 && !confirm(`${sp.name} wirklich für ₤ ${fmt(v)} verkaufen?`)) return;
@@ -735,7 +767,7 @@ let ghost = null;
 function tapSlot(i) {
   const b = S.slots[i];
   if (selected === null) {
-    if (b && !(thief && thief.slot === i)) {
+    if (b && !isRobbed(i)) {
       selected = i;
       SFX.pick();
       renderBase();
@@ -819,7 +851,7 @@ baseEl.addEventListener("pointerdown", e => {
 document.addEventListener("pointermove", e => {
   if (!press || e.pointerId !== press.id) return;
   if (dragFrom === null) {
-    if (!S.slots[press.i] || (thief && thief.slot === press.i)) return;
+    if (!S.slots[press.i] || isRobbed(press.i)) return;
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10) return;
     startDrag(press.i, e);
   } else {
@@ -856,25 +888,41 @@ baseEl.addEventListener("click", e => {
 /* =========================================================
    DIEBE & SPERRE
    ========================================================= */
-function spawnThief(now) {
+function isRobbed(i) { return !!thief && thief.slots.includes(i); }
+function thiefBlocked(how, msg) {
+  S.stats.defended++;
+  emit("defend", { how });
+  log(msg);
+}
+function spawnThief(now, forceBoss = false) {
   nextThiefAt = now + rand(40000, 80000);
   const occ = [];
   S.slots.forEach((b, i) => { if (b) occ.push(i); });
   if (occ.length < 3) return;
-  if (now < lockUntil) {
-    S.stats.defended++;
-    emit("defend", { how: "lock" });
-    log("🔒 Ein Dieb ist am Kraftfeld abgeprallt.");
+  if (now < lockUntil) { thiefBlocked("lock", "🔒 Ein Dieb ist am Kraftfeld abgeprallt."); return; }
+  const boss = forceBoss || (occ.length >= 6 && Math.random() < 0.15);
+  if (!boss && Math.random() < towerChance(S.upg.tower)) {
+    thiefBlocked("tower", "🗼 Der Abwehrturm hat einen Dieb verjagt.");
+    announce("🗼 Der Abwehrturm hat einen Dieb verjagt!", "good");
+    SFX.hit();
     return;
   }
   occ.sort((a, b) => incomeOf(S.slots[b]) - incomeOf(S.slots[a]));
-  const target = occ[Math.floor(Math.random() * Math.min(3, occ.length))];
-  if (dragFrom === target) cleanupDrag();
-  thief = { slot: target, start: now, dur: 6000 + 1500 * S.upg.alarm + 1000 * rs("guard"), clicks: Math.max(1, 5 - S.upg.alarm) };
+  const slots = boss ? occ.slice(0, 3) : [occ[Math.floor(Math.random() * Math.min(3, occ.length))]];
+  const target = slots[0];
+  if (slots.includes(dragFrom)) cleanupDrag();
+  const ease = S.upg.alarm + (hasAbility("tung") ? 1 : 0);
+  thief = {
+    slots, boss, start: now,
+    dur: (boss ? 10000 : 6000) + 1500 * S.upg.alarm + 1000 * rs("guard") + (hasAbility("bombardiro") ? 2000 : 0),
+    clicks: boss ? Math.max(6, 14 - ease) : Math.max(1, 5 - ease)
+  };
   SFX.alarm();
   buzz([200, 100, 200, 100, 200]);
   say("Ladro! Ladro!", 1.2, 1.2);
-  announce(`🦹 DIEB! Er will ${SP[S.slots[target].id].name} klauen – ${isTouch ? "tipp" : "klick"} ihn weg!`, "bad");
+  announce(boss
+    ? `👹 BOSS-DIEB! Er greift ${slots.length} Brainrots an – ${thief.clicks}× ${isTouch ? "tippen" : "klicken"}!`
+    : `🦹 DIEB! Er will ${SP[S.slots[target].id].name} klauen – ${isTouch ? "tipp" : "klick"} ihn weg!`, "bad");
   renderBase();
   const el = baseEl.querySelector(`.slot[data-i="${target}"]`);
   if (el && el.scrollIntoView) {
@@ -890,7 +938,8 @@ function updateThief(now, dtMs) {
     return;
   }
   if (thief) {
-    if (!S.slots[thief.slot]) {
+    thief.slots = thief.slots.filter(i => S.slots[i]);
+    if (!thief.slots.length) {
       thief = null;
       nextThiefAt = now + rand(40000, 80000);
       log("🦹 Der Dieb zieht enttäuscht ab.");
@@ -898,17 +947,20 @@ function updateThief(now, dtMs) {
       return;
     }
     const p = (now - thief.start) / thief.dur;
-    const bar = baseEl.querySelector(".thief-bar i");
-    if (bar) bar.style.width = Math.min(100, p * 100) + "%";
+    baseEl.querySelectorAll(".thief-bar i").forEach(bar => { bar.style.width = Math.min(100, p * 100) + "%"; });
     if (p >= 1) {
-      const b = S.slots[thief.slot];
-      S.slots[thief.slot] = null;
-      S.stats.stolen++;
+      const names = [];
+      for (const i of thief.slots) {
+        const b = S.slots[i];
+        S.slots[i] = null;
+        S.stats.stolen++;
+        names.push(SP[b.id].name);
+        log(`😱 Geklaut: ${SP[b.id].name} (Stufe ${b.lvl})`);
+        emit("stolen", { sp: SP[b.id] });
+      }
       SFX.steal();
       buzz(400);
-      announce(`😱 ${SP[b.id].name} wurde geklaut!`, "bad");
-      log(`😱 Geklaut: ${SP[b.id].name} (Stufe ${b.lvl})`);
-      emit("stolen", { sp: SP[b.id] });
+      announce(`😱 ${names.join(", ")} ${names.length > 1 ? "wurden" : "wurde"} geklaut!`, "bad");
       thief = null;
       nextThiefAt = now + rand(40000, 80000);
       renderBase();
@@ -925,19 +977,21 @@ function hitThief(e) {
   buzz(20);
   floatText("💥", e.clientX, e.clientY);
   if (thief.clicks <= 0) {
-    const b = S.slots[thief.slot];
-    const reward = Math.max(50, Math.round(incomeOf(b) * permMult() * 15));
+    const boss = thief.boss;
+    const value = thief.slots.reduce((sum, i) => sum + incomeOf(S.slots[i]), 0);
+    const reward = Math.max(boss ? 500 : 50, Math.round(value * permMult() * (boss ? 40 : 15)));
     earn(reward);
     S.stats.defended++;
-    announce(`🛡️ Dieb verjagt! Belohnung +₤ ${fmt(reward)}`, "good");
-    log(`🛡️ Dieb verjagt (+₤ ${fmt(reward)})`);
+    if (boss) { S.stats.boss = (S.stats.boss || 0) + 1; SFX.legendary(); shake(10); }
+    burst(e.clientX, e.clientY, { count: boss ? 26 : 12, radius: boss ? 130 : 70 });
+    announce(`${boss ? "🏆 Boss-Dieb besiegt!" : "🛡️ Dieb verjagt!"} Belohnung +₤ ${fmt(reward)}`, "good");
+    log(`${boss ? "🏆 Boss-Dieb besiegt" : "🛡️ Dieb verjagt"} (+₤ ${fmt(reward)})`);
     emit("defend", { how: "click" });
     thief = null;
     nextThiefAt = performance.now() + rand(40000, 80000);
     renderBase();
   } else {
-    const t = baseEl.querySelector(".thief-txt");
-    if (t) t.textContent = `${isTouch ? "Tipp" : "Klick"}! ×${thief.clicks}`;
+    baseEl.querySelectorAll(".thief-txt").forEach(t => { t.textContent = `${isTouch ? "Tipp" : "Klick"}! ×${thief.clicks}`; });
   }
 }
 
@@ -1021,7 +1075,7 @@ function doRebirth() {
   if (!confirm("Rebirth durchführen? Lire, Basis und Upgrades werden zurückgesetzt.")) return;
   const RP_PER_REBIRTH = 3;
   const keep = { index: S.index, rebirths: S.rebirths + 1, stats: S.stats, sound: S.sound, voice: S.voice, music: S.music,
-    sfxVol: S.sfxVol, musicVol: S.musicVol, vibrate: S.vibrate, owner: S.owner,
+    sfxVol: S.sfxVol, musicVol: S.musicVol, vibrate: S.vibrate, autoBuy: S.autoBuy, autoFuse: S.autoFuse, fav: S.fav, owner: S.owner,
     ach: S.ach, daily: S.daily, login: S.login, rshop: S.rshop, rp: (S.rp || 0) + RP_PER_REBIRTH, rpMigrated: true, tut: S.tut, prefs: S.prefs };
   S = Object.assign(defaultState(), keep);
   while (S.slots.length < slotCount()) S.slots.push(null);
@@ -1044,15 +1098,15 @@ function doRebirth() {
 function openIndex() {
   const found = discoveredCount();
   let html = `<h2>📖 Brainrot-Index</h2><p>Entdeckt: <b>${found}/${SPECIES.length}</b> · Bonus: <b>+${found * 2} % Einkommen</b> · ` +
-             `Punkte = Normal / Gold / Diamant / Regenbogen</p><div class="idx">`;
+             `Punkte = Normal / Gold / Diamant / Regenbogen / 🎄</p><div class="idx">`;
   for (const sp of SPECIES) {
     const e = S.index[sp.id];
     const r = RARITIES[sp.r];
     if (e && e.some(Boolean)) {
-      html += `<div class="icard r-${r.id}">${creatureHTML(sp, 0)}<b>${sp.name}</b><small>${r.name} · ${fmt(sp.inc)}/s</small>` +
+      html += `<div class="icard r-${r.id}">${creatureHTML(sp, 0)}<b>${sp.name}</b><small>${r.name} · ${fmt(sp.inc)}/s</small>${ABILITIES[sp.id] ? `<small class="abil">⚡ ${ABILITIES[sp.id]}</small>` : ""}` +
               `<div>${MUTATIONS.map((m, i) => `<span class="dot d-${m.id} ${e[i] ? "on" : ""}" title="${m.name || "Normal"}"></span>`).join("")}</div></div>`;
     } else {
-      html += `<div class="icard unknown r-${r.id}"><div class="qmark">❓</div><b>???</b><small>${r.name}</small></div>`;
+      html += `<div class="icard unknown r-${r.id}"><div class="qmark">❓</div><b>???</b><small>${r.name}${sp.season ? " · 🎄 nur Weihnachten" : ""}</small></div>`;
     }
   }
   html += `</div><p class="statsline">Gekauft: ${S.stats.bought} · Fusioniert: ${S.stats.merged} · Verkauft: ${S.stats.sold} · ` +
@@ -1080,6 +1134,9 @@ function openHelp() {
       <li><b>Verschieben:</b> Antippen und dann einen freien Platz antippen (oder ziehen).</li>
       <li><b>Verkaufen:</b> 💰-Knopf auf dem Platz oder auf „💰 Verkaufen“ ziehen (50 % Wert).</li>
       <li><b>Diebe 🦹:</b> Sie greifen deine besten Brainrots an. Schnell mehrfach antippen! Oder <b>🔒 Sperren</b>: 20 s Kraftfeld, 90 s Abklingzeit.</li>
+      <li><b>Boss-Dieb 👹:</b> greift bis zu drei Brainrots gleichzeitig an und braucht viele Klicks – dafür gibt es eine große Belohnung.</li>
+      <li><b>Fähigkeiten ⚡:</b> ${Object.entries(ABILITIES).map(([k, t]) => `${SP[k].name}: ${t}`).join(" · ")}. Sie wirken, solange die Figur in deiner Basis steht.</li>
+      <li><b>Weihnachten 🎄:</b> vom 1. Dezember bis 6. Januar gibt es zwei besondere Figuren und die Weihnachts-Mutation (×6).</li>
       <li><b>Mutationen:</b> Gold ×2, Diamant ×4, Regenbogen ×10 Einkommen.</li>
       <li><b>Seltenheiten:</b> Gewöhnlich → Selten → Episch → Legendär → Mythisch → Sowjet-Geheim → Brainrot-Gott.</li>
       <li><b>Ereignisse:</b> Goldregen, Tung-Tung-Turbo und Tralalero-Ansturm tauchen zufällig auf.</li>
@@ -1160,7 +1217,7 @@ function normalizeState(d) {
 function applyOfflineGain(since) {
   const away = (Date.now() - (Number(since) || Date.now())) / 1000;
   if (away <= 30) return 0;
-  const gain = totalIncome() * Math.min(away, OFFLINE_MAX_S) * (OFFLINE_RATE + 0.1 * rs("offline"));
+  const gain = totalIncome() * Math.min(away, OFFLINE_MAX_S) * (OFFLINE_RATE + 0.1 * rs("offline") + (hasAbility("vaca") ? 0.1 : 0));
   if (gain > 0) {
     earn(gain);
     announce(`👋 Willkommen zurück! Deine Brainrots haben ₤ ${fmt(gain)} verdient.`, "good");
@@ -1260,6 +1317,7 @@ function loop(now) {
 
   $("money").textContent = "₤ " + fmt(moneyDisplay(dt));
   coinTick(dt);
+  robots(dt);
   emit("frame", dt);
 
   uiAcc += dt;
@@ -1339,6 +1397,24 @@ function mergeFx(i, lvl) {
   if (max) burst(x, y, { count: 10, radius: 140, stars: true });
   shake(max ? 9 : 5);
 }
+// Einkaufs- und Fusions-Roboter
+let fuseAcc = 0, buyerAcc = 0;
+function robots(dt) {
+  if (S.upg.fuse && S.autoFuse) {
+    fuseAcc += dt;
+    if (fuseAcc >= 5) { fuseAcc = 0; if (selected === null && dragFrom === null) autoMerge(true); }
+  }
+  if (S.upg.buyer && S.autoBuy) {
+    buyerAcc += dt;
+    if (buyerAcc >= 0.5) {
+      buyerAcc = 0;
+      if (dragFrom !== null || !S.slots.includes(null)) return;
+      const min = buyerMinRarity(S.upg.buyer);
+      const it = belt.find(x => x.sp.r >= min && x.price <= S.money && x.x > 0);
+      if (it) { const r = it.el.getBoundingClientRect(); buy(it, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); }
+    }
+  }
+}
 // Münzen fliegen von den Brainrots zur Lire-Anzeige
 let coinAcc = 0, coinsInFlight = 0;
 function coinTick(dt) {
@@ -1346,7 +1422,7 @@ function coinTick(dt) {
   if (coinAcc < 2.2 || paused || modalOpen || baseIncome <= 0 || reducedMotion()) return;
   coinAcc = 0;
   const occ = [];
-  S.slots.forEach((b, i) => { if (b && !(thief && thief.slot === i)) occ.push(i); });
+  S.slots.forEach((b, i) => { if (b && !isRobbed(i)) occ.push(i); });
   if (!occ.length || coinsInFlight > 4) return;
   const el = slotEl(occ[Math.floor(Math.random() * occ.length)]);
   const target = $("money");

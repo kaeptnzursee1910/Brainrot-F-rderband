@@ -322,3 +322,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 18px;o
 .dcell.done{opacity:.45}
 .dcell.today{border-color:var(--accent);background:rgba(255,210,63,.15);transform:scale(1.06)}
 @media(max-width:520px){.dgrid{grid-template-columns:repeat(4,1fr)}}
+
+/* ---------- Boss, Fähigkeiten, Weihnachten ---------- */
+.thief.boss{background:rgba(120,0,160,.72)}
+.icard .abil{color:var(--accent)}
+.creature.mut-xmas::after{content:"";position:absolute;left:50%;top:-16%;width:58%;height:46%;transform:translateX(-50%) rotate(8deg);background:url(../img/santa.svg) center/contain no-repeat;pointer-events:none}
+.mut-xmas img{filter:drop-shadow(0 0 7px #ff5a5a)}
+.dot.on.d-xmas{background:#e53935}
+.snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40}
+.snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;animation:snowfall linear infinite}
+@keyframes snowfall{to{transform:translate(40px,105vh)}}
+body.xmas .belt{border-top-color:#e9f3ff;box-shadow:0 -3px 0 #fff inset}
+body.xmas.paused .snow i{animation-play-state:paused}
