@@ -1,0 +1,148 @@
+/* =========================================================
+   Aussehen: italienische Feinkost-Fabrik bei Nacht
+   Überschreibt die Grundformen aus style.css
+   ========================================================= */
+@font-face{font-family:"Lilita One";src:url(../fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Nunito";src:url(../fonts/nunito-latin-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{
+  --ink:#0f2027; --ink2:#17333b; --ink3:#21454e; --cream:#fff3d9; --tomato:#e8412f; --tomato-d:#a3261a;
+  --panel:#17333b; --line:rgba(255,243,217,.14); --muted:#a9c3c4; --accent:#ffc53d; --good:#6fdc8c; --bad:#ff7a66;
+  --display:"Lilita One","Arial Black",system-ui,sans-serif; --bh:204px;
+}
+html{background:var(--ink)}
+body{font-family:"Nunito",system-ui,-apple-system,Roboto,sans-serif;color:var(--cream);
+  background:radial-gradient(120% 60% at 50% -10%,#2f6b6b 0,transparent 70%),linear-gradient(var(--ink2),var(--ink) 60%);background-attachment:fixed}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+/* Kopf */
+.logo,.panel h2,.modal-box h2,.pause-title,.loader-title{font-family:var(--display);font-weight:400;letter-spacing:.5px}
+.logo{font-size:32px;color:var(--cream);text-shadow:0 3px 0 var(--tomato-d)}
+.logo span{color:var(--accent);margin-left:0}
+.logo .emoji{display:none}
+.stat{background:linear-gradient(var(--ink3),var(--ink2));border:1px solid var(--line);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 0 rgba(0,0,0,.28)}
+.stat small{text-transform:none;letter-spacing:0;font-size:12px;font-weight:700}
+.stat b{font-family:var(--display);font-weight:400;font-size:24px;font-variant-numeric:tabular-nums}
+.tbtns button{display:flex;align-items:center;gap:7px;min-height:44px;padding:9px 12px;border-radius:13px;font:800 14px "Nunito",sans-serif;color:var(--cream);background:linear-gradient(var(--ink3),var(--ink2));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 0 rgba(0,0,0,.28);transition:transform .08s}
+.tbtns button:active{transform:translateY(2px)}
+.tbtns .lbl{display:none}
+#btnAccount .lbl{display:inline;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbtns button.badge::after{background:var(--tomato);box-shadow:0 0 0 2px var(--ink2)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* Laden mit Markise und Stahlband */
+.belt-title{color:var(--cream);font-weight:800}
+.eventbar{background:var(--accent);color:#3a2300;border-radius:10px;animation:none}
+.awning{height:30px;margin:0 -4px -10px;position:relative;z-index:3;border-radius:10px 10px 0 0;
+  background:repeating-linear-gradient(90deg,var(--tomato) 0 28px,var(--cream) 28px 56px);
+  -webkit-mask:radial-gradient(14px 12px at 14px 18px,#000 98%,transparent) 0 0/28px 100% repeat-x,linear-gradient(#000,#000) 0 0/100% 18px no-repeat;
+  mask:radial-gradient(14px 12px at 14px 18px,#000 98%,transparent) 0 0/28px 100% repeat-x,linear-gradient(#000,#000) 0 0/100% 18px no-repeat;
+  filter:drop-shadow(0 4px 3px rgba(0,0,0,.4))}
+.belt{border:0;border-radius:0;background-color:#2a3136;padding-top:10px;
+  background-image:linear-gradient(rgba(0,0,0,.45),transparent 26%,transparent 72%,rgba(0,0,0,.4)),repeating-linear-gradient(90deg,#343d43 0 36px,#1f262a 36px 40px,#2c3439 40px 76px,#1f262a 76px 80px);
+  background-size:100% 100%,80px 100%;animation-name:beltmove2}
+@keyframes beltmove2{from{background-position:0 0,0 0}to{background-position:0 0,80px 0}}
+.rollers{height:20px;border-radius:0 0 12px 12px;border-top:3px solid #8d9aa1;
+  background:radial-gradient(circle at 20px 9px,#e3e9ec 0 2px,#6d7a81 2.5px 6.5px,#39444a 7px 8px,transparent 8.5px) 0 0/40px 100%,linear-gradient(#59666d,#2f393e);box-shadow:0 6px 14px rgba(0,0,0,.35)}
+body.xmas .belt{box-shadow:none}
+body.xmas .awning::after{content:"";position:absolute;inset:0 0 auto;height:9px;border-radius:10px;background:#fff}
+.bitem{top:18px;border:0;border-radius:16px;padding:7px 4px 8px;background:linear-gradient(color-mix(in srgb,var(--rc) 42%,#17333b),#10242b 78%);box-shadow:inset 0 0 0 2px var(--rc),0 5px 9px rgba(0,0,0,.45)}
+@media(hover:hover){.bitem:hover{background:linear-gradient(color-mix(in srgb,var(--rc) 60%,#17333b),#17333b 78%);box-shadow:inset 0 0 0 3px var(--rc),0 5px 12px rgba(0,0,0,.5)}}
+.bitem.r-legendary,.bitem.r-mythic,.bitem.r-secret,.bitem.r-god{box-shadow:inset 0 0 0 2px var(--rc),0 0 16px color-mix(in srgb,var(--rc) 60%,transparent)}
+.rtag{border-radius:6px;font-weight:900}
+.bname,.sname{font-weight:800}
+.bprice{font-family:var(--display);font-weight:400;font-size:17px;line-height:1.15}
+.bitem.cant{filter:saturate(.75)}
+
+/* Basis: gefliester Tresen */
+.panel{border-radius:20px;background:linear-gradient(#1b3b44,#142d35);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 8px 22px rgba(0,0,0,.25)}
+.panel h2{font-size:23px}
+h3{font-family:var(--display);font-weight:400;font-size:18px;letter-spacing:.3px;text-transform:none;color:var(--cream)}
+.base{border-radius:16px;background-color:#102830;background-image:linear-gradient(45deg,rgba(255,243,217,.035) 25%,transparent 25% 75%,rgba(255,243,217,.035) 75%),linear-gradient(45deg,rgba(255,243,217,.035) 25%,transparent 25% 75%,rgba(255,243,217,.035) 75%);background-size:36px 36px;background-position:0 0,18px 18px}
+.slot{border:0;border-radius:16px;background:radial-gradient(60% 34% at 50% 52%,color-mix(in srgb,var(--rc) 55%,transparent),transparent),linear-gradient(color-mix(in srgb,var(--rc) 24%,#1d424c),#13303a);box-shadow:inset 0 0 0 2px var(--rc),0 4px 0 rgba(0,0,0,.3)}
+.slot.empty{background:rgba(0,0,0,.16);box-shadow:none;border:2px dashed rgba(255,243,217,.2)}
+.slot.selected{box-shadow:inset 0 0 0 3px var(--cream),0 0 22px rgba(255,243,217,.55)}
+.slot.can-merge{box-shadow:inset 0 0 0 3px var(--accent),0 0 20px var(--accent)}
+.drag-ghost{background:#1d424c!important}
+.slvl{color:var(--accent)}
+.sell-btn{background:rgba(0,0,0,.35)}
+
+/* Knöpfe */
+.smallbtn,.sellzone{border-radius:13px;font:800 14px "Nunito",sans-serif;color:var(--cream)}
+.smallbtn{background:linear-gradient(#2c5963,#21454e);border:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 0 rgba(0,0,0,.3)}
+.lockbtn{background:linear-gradient(#ff6a55,var(--tomato))!important;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 var(--tomato-d)}
+.sellzone{color:var(--good)}
+.buybtn,.bigbtn{font-family:var(--display);font-weight:400;border-radius:13px}
+.buybtn{background:linear-gradient(#ffd76b,#f5ab1c);color:#3a2300;font-size:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 0 #a66c08}
+.buybtn:disabled{filter:none;opacity:1;background:#274b54;color:#8fabad;box-shadow:none}
+.bigbtn{background:linear-gradient(#5fd07e,#319a51);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 0 #1f6b37}
+.up,.setrow,.ach,.quest,.icard{background:rgba(255,243,217,.05)}
+.up b,.quest b,.ach b{font-weight:800}
+
+/* Fenster, Ansagen */
+.modal{background:rgba(6,16,20,.74)}
+.modal-box,.pause-box{background:linear-gradient(#1f454f,#142d35);border:0;border-radius:24px;box-shadow:inset 0 0 0 2px var(--line),0 20px 60px rgba(0,0,0,.5)}
+.modal-box{animation:modalIn .22s cubic-bezier(.2,1.2,.4,1)}
+@keyframes modalIn{from{transform:translateY(18px) scale(.97)}}
+.modal-box h2{color:var(--cream);font-size:27px}
+.pause{background:rgba(6,16,20,.8)}
+.pause-title{color:var(--cream);text-shadow:0 3px 0 var(--tomato-d)}
+.accform input{background:#0f2830;color:var(--cream)}
+.announce{top:calc(8px + var(--sat));padding:9px 18px;border:0;border-radius:14px;font:800 16px/1.3 "Nunito",sans-serif;background:var(--cream);color:#2a1a0c;box-shadow:0 6px 20px rgba(0,0,0,.45);z-index:110;transform:translate(-50%,-140%);width:max-content;max-width:min(560px,94vw)}
+.announce.show{transform:translate(-50%,0)}
+.announce.bad{background:var(--tomato);color:#fff}.announce.good{background:#8fe6a6}.announce.event{background:var(--accent)}
+.loader{background:radial-gradient(circle at 50% 30%,#2f6b6b,var(--ink) 70%)}
+.loader-title{font-size:34px;text-shadow:0 3px 0 var(--tomato-d)}
+.loader-bar i{background:var(--accent)}
+footer{color:var(--muted);opacity:1}
+
+/* Handy: Menü als Leiste unten */
+@media(max-width:700px){
+  :root{--bw:108px;--bh:182px;--sloth:142px}
+  body{padding-bottom:calc(66px + var(--sab))}
+  .top{padding:10px 12px 8px;justify-content:center}
+  .logo{font-size:25px;text-shadow:0 2px 0 var(--tomato-d)}
+  .stat b{font-size:19px}.stat small{font-size:11.5px}
+  .bitem{top:16px}
+  .tbtns{position:fixed;left:0;right:0;bottom:0;z-index:45;gap:0;flex-wrap:nowrap;padding:5px calc(4px + var(--sar)) calc(5px + var(--sab)) calc(4px + var(--sal));background:#122a32;box-shadow:0 -1px 0 var(--line),0 -8px 20px rgba(0,0,0,.35)}
+  .tbtns button{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;min-height:54px;padding:6px 1px;border:0;background:none;box-shadow:none;border-radius:12px;color:var(--muted)}
+  .tbtns button:active{background:rgba(255,243,217,.1);color:var(--cream)}
+  .tbtns .lbl,#btnAccount .lbl{display:block;font-size:11px;font-weight:800;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #btnAccount.on{color:var(--good)}
+  .tbtns button.badge{color:var(--accent)}
+  .tbtns button.badge::after{top:4px;right:calc(50% - 18px)}
+  .announce{font-size:15px;top:calc(6px + var(--sat))}
+}
+@media(max-height:500px) and (orientation:landscape){:root{--bh:178px}}
+@media(prefers-reduced-motion:reduce){.modal-box,.belt{animation:none}}
+.rtag{display:block;width:fit-content;max-width:100%;margin:0 auto 2px}
+.logo span+span,.logo span:last-child{margin-left:8px}
+.loader-title span{margin-left:0}
+.creature{width:80px;height:80px}.creature.small{width:76px;height:76px}
+@media(max-width:700px){.bitem .creature{width:66px;height:66px}.slot .creature.small{width:66px;height:66px}:root{--bh:192px;--sloth:150px}}
+@media(max-height:500px) and (orientation:landscape){.bitem .creature{width:56px;height:56px}:root{--bh:184px}}
+
+/* Bestenliste, Profil */
+.board .fav{width:34px;height:34px;object-fit:contain;vertical-align:middle;margin-right:6px}
+.board tbody tr{cursor:pointer}
+.board tbody tr:hover td{background:rgba(255,243,217,.06)}
+.board .nm button{all:unset;cursor:pointer;font-weight:800}
+.board .nm button:focus-visible{outline:3px solid var(--accent);border-radius:6px}
+.profile{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.profile img{width:110px;height:110px;object-fit:contain}
+.profile dl{display:grid;grid-template-columns:auto auto;gap:4px 14px;margin:0}
+.profile dt{color:var(--muted)}.profile dd{margin:0;font-weight:800}
+.visit{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:10px}
+.visit .slot{cursor:default;touch-action:auto;height:140px}
+.favgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;margin:8px 0}
+.favgrid button{border:2px solid var(--line);border-radius:12px;background:rgba(255,243,217,.05);padding:4px;cursor:pointer}
+.favgrid button.on{border-color:var(--accent);background:rgba(255,197,61,.18)}
+.favgrid img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+
+/* Einführung */
+.tut{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);z-index:60;width:min(440px,94vw);padding:14px 16px;border-radius:18px;background:var(--cream);color:#2a1a0c;box-shadow:0 12px 40px rgba(0,0,0,.55);font-size:16px;line-height:1.4}
+.tut p{margin:0 0 10px}
+.tut-row{display:flex;align-items:center;gap:10px}
+.tut-row span{margin-right:auto;font-size:13px;color:#7a6650}
+.tut-skip{background:none;border:0;font:700 14px "Nunito",sans-serif;color:#7a6650;min-height:40px;cursor:pointer}
+.tut-focus{outline:4px solid var(--accent);outline-offset:3px;border-radius:16px}
+@media(max-width:700px){.tut{bottom:calc(76px + var(--sab))}}

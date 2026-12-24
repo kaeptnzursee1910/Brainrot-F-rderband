@@ -1,13 +1,19 @@
 /* Service Worker: macht das Spiel offline spielbar.
    Bei Änderungen an den Dateien die Versionsnummer erhöhen. */
-const CACHE = "brainrot-fliessband-v13";
+const CACHE = "brainrot-fliessband-v19";
 const ASSETS = [
   "./",
   "./index.html",
   "./css/style.css",
+  "./css/theme.css",
+  "./fonts/lilita-one-latin-400-normal.woff2",
+  "./fonts/nunito-latin-wght-normal.woff2",
   "./config.js",
   "./js/vendor/supabase-2.45.4.min.js",
   "./js/game.js",
+  "./js/tutorial.js",
+  "./js/progress.js",
+  "./js/season.js",
   "./js/online.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
@@ -31,6 +37,9 @@ const ASSETS = [
   "./img/characters/spaghettosauro.svg",
   "./img/characters/tralalero.svg",
   "./img/characters/trippi.svg",
+  "./img/characters/pupazzo.svg",
+  "./img/characters/renna.svg",
+  "./img/santa.svg",
   "./img/characters/tung.svg",
   "./img/characters/bananita.svg",
   "./img/characters/burbaloni.svg",
