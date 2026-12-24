@@ -297,3 +297,28 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 18px;o
   .creature,.creature[class*="an-"]{animation:none!important}
   .slot.pop,.stat.bump{animation:none!important}
 }
+
+/* ---------- Ziele, Erfolge, Tagesbelohnung ---------- */
+.tbtns button.badge{position:relative}
+.tbtns button.badge::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px #1a0b2e;animation:pulse .6s infinite alternate}
+.tabs{display:flex;gap:6px;margin:6px 0 12px;flex-wrap:wrap}
+.tab{flex:1;min-height:40px;border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.05);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.tab.on{border-color:var(--accent);background:rgba(255,210,63,.14)}
+.achlist,.questlist{display:flex;flex-direction:column;gap:8px}
+.ach,.quest{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.ach small{display:block;color:var(--muted);font-size:12.5px}
+.ach{opacity:.6}.ach.got{opacity:1;border-color:rgba(61,220,132,.5)}
+.ach-ic{font-size:26px;width:34px;text-align:center;flex-shrink:0}
+.ach-ok{margin-left:auto;color:var(--good);font-weight:900;font-size:20px}
+.ach > div,.qmain{flex:1;min-width:0}
+.qbar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px}
+.qbar i{display:block;height:100%;background:linear-gradient(90deg,#3ddc84,#ffd23f)}
+.qprog{color:var(--muted);font-size:13px;white-space:nowrap}
+.quest.got{opacity:.6}
+.dgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
+.dcell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;background:rgba(255,255,255,.05);border:2px solid var(--line);font-size:12px;text-align:center}
+.dcell .emoji{font-size:24px}
+.dcell small{color:var(--muted);font-size:10.5px;word-break:break-word}
+.dcell.done{opacity:.45}
+.dcell.today{border-color:var(--accent);background:rgba(255,210,63,.15);transform:scale(1.06)}
+@media(max-width:520px){.dgrid{grid-template-columns:repeat(4,1fr)}}

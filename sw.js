@@ -1,6 +1,6 @@
 /* Service Worker: macht das Spiel offline spielbar.
    Bei Änderungen an den Dateien die Versionsnummer erhöhen. */
-const CACHE = "brainrot-fliessband-v14";
+const CACHE = "brainrot-fliessband-v15";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const ASSETS = [
   "./config.js",
   "./js/vendor/supabase-2.45.4.min.js",
   "./js/game.js",
+  "./js/progress.js",
   "./js/online.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",

@@ -7,8 +7,13 @@ const $ = id => document.getElementById(id);
 
 // Kleine Ereignis-Schnittstelle: Erweiterungen (Erfolge, Aufgaben, Events …) hängen sich hier ein
 const HOOKS = {};
-function on(type, fn) { (HOOKS[type] = HOOKS[type] || []).push(fn); }
+let readyData = null;   // "ready" wird später geladenen Erweiterungen nachgereicht
+function on(type, fn) {
+  (HOOKS[type] = HOOKS[type] || []).push(fn);
+  if (type === "ready" && readyData) fn(readyData);
+}
 function emit(type, data) {
+  if (type === "ready") readyData = data || {};
   for (const fn of HOOKS[type] || []) { try { fn(data); } catch (e) { console.error(e); } }
 }
 const reducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -108,6 +113,12 @@ function defaultState() {
     sound: true,
     music: true,
     sfxVol: 0.8,
+    ach: {},          // freigeschaltete Erfolge
+    daily: null,      // tägliche Aufgaben
+    login: null,      // Tagesbelohnung (Serie)
+    rp: 0,            // Rebirth-Punkte
+    rpMigrated: true, // neue Spielstände brauchen keine Umrechnung
+    rshop: {},        // im Rebirth-Shop gekaufte Stufen
     musicVol: 0.6,
     vibrate: true,
     voice: true,
@@ -158,11 +169,12 @@ function fmt(n) {
 }
 function fmtMult(x) { return x.toLocaleString("de-DE", { maximumFractionDigits: 2 }); }
 
-function slotCount() { return BASE_SLOTS + S.upg.slots; }
+function rs(k) { return (S.rshop && Number(S.rshop[k])) || 0; }   // Stufe im Rebirth-Shop
+function slotCount() { return BASE_SLOTS + S.upg.slots + rs("slots"); }
 function incomeOf(b) { return b ? SP[b.id].inc * MUTATIONS[b.mut].mult * LEVEL_MULT[b.lvl - 1] : 0; }
 function sellValue(b) { return Math.round(0.5 * SP[b.id].price * Math.pow(2, b.lvl - 1) * MUTATIONS[b.mut].priceMult); }
 function discoveredCount() { return SPECIES.filter(s => S.index[s.id] && S.index[s.id].some(Boolean)).length; }
-function permMult() { return (1 + 0.5 * S.rebirths) * (1 + 0.02 * discoveredCount()); }
+function permMult() { return (1 + 0.5 * S.rebirths) * (1 + 0.02 * discoveredCount()) * (1 + 0.1 * rs("income")); }
 function eventMult() { return ev.type === "turbo" ? 2 : 1; }
 function recalc() { baseIncome = S.slots.reduce((s, b) => s + incomeOf(b), 0); }
 function totalIncome() { return baseIncome * permMult() * eventMult(); }
@@ -208,6 +220,7 @@ function discover(id, mut) {
 
 function buzz(pattern) {
   if (S.vibrate === false) return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // erst nach einer Berührung erlaubt
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* nicht unterstützt */ }
 }
 
@@ -462,7 +475,7 @@ function toggleSetting(key) {
    FLIESSBAND
    ========================================================= */
 function rollRarity() {
-  const f = 1 + 0.12 * S.upg.luck;
+  const f = 1 + 0.12 * S.upg.luck + 0.05 * rs("luck");
   const ws = RARITIES.map((r, i) => r.w * Math.pow(f, i));
   const total = ws.reduce((a, b) => a + b, 0);
   let x = Math.random() * total;
@@ -710,6 +723,7 @@ function sell(i) {
   SFX.sell();
   log(`💰 ${sp.name} verkauft: +₤ ${fmt(v)}`);
   renderBase();
+  emit("sell", { sp, value: v });
 }
 
 /* =========================================================
@@ -849,13 +863,14 @@ function spawnThief(now) {
   if (occ.length < 3) return;
   if (now < lockUntil) {
     S.stats.defended++;
+    emit("defend", { how: "lock" });
     log("🔒 Ein Dieb ist am Kraftfeld abgeprallt.");
     return;
   }
   occ.sort((a, b) => incomeOf(S.slots[b]) - incomeOf(S.slots[a]));
   const target = occ[Math.floor(Math.random() * Math.min(3, occ.length))];
   if (dragFrom === target) cleanupDrag();
-  thief = { slot: target, start: now, dur: 6000 + 1500 * S.upg.alarm, clicks: Math.max(1, 5 - S.upg.alarm) };
+  thief = { slot: target, start: now, dur: 6000 + 1500 * S.upg.alarm + 1000 * rs("guard"), clicks: Math.max(1, 5 - S.upg.alarm) };
   SFX.alarm();
   buzz([200, 100, 200, 100, 200]);
   say("Ladro! Ladro!", 1.2, 1.2);
@@ -893,6 +908,7 @@ function updateThief(now, dtMs) {
       buzz(400);
       announce(`😱 ${SP[b.id].name} wurde geklaut!`, "bad");
       log(`😱 Geklaut: ${SP[b.id].name} (Stufe ${b.lvl})`);
+      emit("stolen", { sp: SP[b.id] });
       thief = null;
       nextThiefAt = now + rand(40000, 80000);
       renderBase();
@@ -915,6 +931,7 @@ function hitThief(e) {
     S.stats.defended++;
     announce(`🛡️ Dieb verjagt! Belohnung +₤ ${fmt(reward)}`, "good");
     log(`🛡️ Dieb verjagt (+₤ ${fmt(reward)})`);
+    emit("defend", { how: "click" });
     thief = null;
     nextThiefAt = performance.now() + rand(40000, 80000);
     renderBase();
@@ -935,6 +952,7 @@ function lockBase() {
   if (thief) {
     thief = null;
     S.stats.defended++;
+    emit("defend", { how: "lock" });
     nextThiefAt = now + rand(40000, 80000);
     announce("🛡️ Kraftfeld! Der Dieb prallt ab.", "good");
     renderBase();
@@ -993,24 +1011,31 @@ function renderRebirth() {
   $("rebirth").innerHTML =
     `<div class="up"><div><b>♻️ Rebirth ${S.rebirths + 1}</b><br><small>Setzt Lire, Basis und Upgrades zurück. ` +
     `Dauerhafter Bonus: x${fmtMult(next)} Einkommen. Index bleibt erhalten.</small></div>` +
-    `<button class="buybtn" id="btnRebirth">₤ ${fmt(rebirthCost())}</button></div>`;
+    `<button class="buybtn" id="btnRebirth">₤ ${fmt(rebirthCost())}</button></div>` +
+    `<div class="up"><div><b>🛍️ Rebirth-Shop</b><br><small>Dauerhafte Boni für Rebirth-Punkte (+3 je Rebirth). Du hast <b>${S.rp || 0}</b> Punkte.</small></div>` +
+    `<button class="buybtn" id="btnRShop">Öffnen</button></div>`;
 }
 
 function doRebirth() {
   if (S.money < rebirthCost()) { SFX.deny(); return; }
   if (!confirm("Rebirth durchführen? Lire, Basis und Upgrades werden zurückgesetzt.")) return;
-  const keep = { index: S.index, rebirths: S.rebirths + 1, stats: S.stats, sound: S.sound, voice: S.voice, music: S.music, owner: S.owner };
+  const RP_PER_REBIRTH = 3;
+  const keep = { index: S.index, rebirths: S.rebirths + 1, stats: S.stats, sound: S.sound, voice: S.voice, music: S.music,
+    sfxVol: S.sfxVol, musicVol: S.musicVol, vibrate: S.vibrate, owner: S.owner,
+    ach: S.ach, daily: S.daily, login: S.login, rshop: S.rshop, rp: (S.rp || 0) + RP_PER_REBIRTH, rpMigrated: true, tut: S.tut, prefs: S.prefs };
   S = Object.assign(defaultState(), keep);
-  S.money = 100 * (1 + keep.rebirths);
+  while (S.slots.length < slotCount()) S.slots.push(null);
+  S.money = 100 * (1 + keep.rebirths) + 5000 * rs("cash");
   thief = null;
   selected = null;
   SFX.legendary();
   say("Rinascita!", 0.8, 0.9);
   announce(`♻️ REBIRTH ${S.rebirths}! Einkommen dauerhaft x${fmtMult(1 + 0.5 * S.rebirths)}`, "good");
-  log(`♻️ Rebirth ${S.rebirths} abgeschlossen.`);
+  log(`♻️ Rebirth ${S.rebirths} abgeschlossen (+${RP_PER_REBIRTH} Rebirth-Punkte).`);
   renderShop();
   renderBase();
   save();
+  emit("rebirth", { n: S.rebirths });
 }
 
 /* =========================================================
@@ -1115,7 +1140,12 @@ function normalizeState(d) {
   for (const k of Object.keys(st.index)) {
     if (!SP[k] || !Array.isArray(st.index[k])) delete st.index[k];
   }
-  const n = BASE_SLOTS + st.upg.slots;
+  if (typeof st.ach !== "object" || !st.ach || Array.isArray(st.ach)) st.ach = {};
+  if (typeof st.rshop !== "object" || !st.rshop || Array.isArray(st.rshop)) st.rshop = {};
+  st.rp = Math.max(0, Math.floor(Number(st.rp) || 0));
+  // Einmalig: bereits gemachte Rebirths rückwirkend in Rebirth-Punkte umrechnen (3 je Rebirth)
+  if (!d.rpMigrated) { st.rp += 3 * st.rebirths; st.rpMigrated = true; }
+  const n = BASE_SLOTS + st.upg.slots + ((Number(st.rshop.slots) || 0));
   const slots = Array.isArray(d.slots) ? d.slots.slice(0, n) : [];
   while (slots.length < n) slots.push(null);
   st.slots = slots.map(b => (b && SP[b.id] && MUTATIONS[b.mut])
@@ -1130,7 +1160,7 @@ function normalizeState(d) {
 function applyOfflineGain(since) {
   const away = (Date.now() - (Number(since) || Date.now())) / 1000;
   if (away <= 30) return 0;
-  const gain = totalIncome() * Math.min(away, OFFLINE_MAX_S) * OFFLINE_RATE;
+  const gain = totalIncome() * Math.min(away, OFFLINE_MAX_S) * (OFFLINE_RATE + 0.1 * rs("offline"));
   if (gain > 0) {
     earn(gain);
     announce(`👋 Willkommen zurück! Deine Brainrots haben ₤ ${fmt(gain)} verdient.`, "good");
@@ -1387,7 +1417,10 @@ $("shop").addEventListener("click", e => {
   const b = e.target.closest(".buybtn");
   if (b) buyUpgrade(b.dataset.up);
 });
-$("rebirth").addEventListener("click", e => { if (e.target.closest("#btnRebirth")) doRebirth(); });
+$("rebirth").addEventListener("click", e => {
+  if (e.target.closest("#btnRebirth")) doRebirth();
+  if (e.target.closest("#btnRShop") && typeof openRShop === "function") openRShop();
+});
 $("btnLock").addEventListener("click", lockBase);
 $("btnPause").addEventListener("click", togglePause);
 $("btnResume").addEventListener("click", () => setPaused(false));
