@@ -81,7 +81,7 @@ function timeStr(ts) {
 function updateAccountButton() {
   const b = $("btnAccount");
   if (!b) return;
-  b.innerHTML = account ? `👤<span class="lbl"> ${esc(account.username)}</span>` : `👤<span class="lbl"> Anmelden</span>`;
+  b.querySelector(".lbl").textContent = account ? account.username : "Konto";
   b.title = account ? `Angemeldet als ${account.username}` : "Anmelden / Konto erstellen";
   b.classList.toggle("on", !!account);
 }
@@ -97,6 +97,24 @@ function leaderboardRow() {
     updated_at: new Date().toISOString()
   };
 }
+// Profil-Daten für andere Spieler: Lieblings-Brainrot und die besten 12 Figuren der Basis
+function profileFields() {
+  const base = S.slots.filter(Boolean).sort((a, b) => incomeOf(b) - incomeOf(a)).slice(0, 12).map(b => ({ id: b.id, mut: b.mut, lvl: b.lvl }));
+  return { fav: favId(), base };
+}
+function favId() {
+  if (S.fav && SP[S.fav]) return S.fav;
+  const best = S.slots.filter(Boolean).sort((a, b) => incomeOf(b) - incomeOf(a))[0];
+  return best ? best.id : null;
+}
+// Ältere Datenbank ohne Wochen-/Profilspalten: Spiel funktioniert weiter wie bisher
+let serverHasProfiles = true;
+function isMissingColumn(err) { return !!err && (/PGRST204|42703/.test(err.code || "") || /column/i.test(err.message || "")); }
+function weekStart(d = new Date()) {           // Montag (UTC) der laufenden Woche, wie auf dem Server
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7);
+  return t.toISOString().slice(0, 10);
+}
 
 async function cloudSave(force = false) {
   // Solange der Spieler nicht gewählt hat, welcher Spielstand gilt, nichts überschreiben
@@ -109,7 +127,11 @@ async function cloudSave(force = false) {
     const data = JSON.parse(JSON.stringify(S));
     const r1 = await sb.from("saves").upsert({ user_id: account.id, data, updated_at: new Date().toISOString() });
     if (r1.error) throw r1.error;
-    const r2 = await sb.from("leaderboard").upsert(leaderboardRow());
+    let r2 = await sb.from("leaderboard").upsert(serverHasProfiles ? Object.assign(leaderboardRow(), profileFields()) : leaderboardRow());
+    if (serverHasProfiles && isMissingColumn(r2.error)) {
+      serverHasProfiles = false;
+      r2 = await sb.from("leaderboard").upsert(leaderboardRow());
+    }
     if (r2.error) throw r2.error;
     lastCloudSave = Date.now();
     cloudError = "";
@@ -285,6 +307,7 @@ function accountHTML() {
     <p>Dein Spielstand wird automatisch im Konto gespeichert.</p>
     <p class="statsline">Zuletzt gespeichert: <b>${timeStr(lastCloudSave)}</b>${cloudBusy ? " · speichert …" : ""}${cloudError ? `<br><span class="err">⚠️ ${esc(cloudError)}</span>` : ""}</p>
     <p class="statsline">Insgesamt verdient: <b>₤ ${fmt(S.stats.earned || 0)}</b></p>
+    ${favPickerHTML()}
     <div class="accbtns">
       <button class="buybtn" data-act="save">☁️ Jetzt speichern</button>
       <button class="smallbtn" data-act="board">🏆 Bestenliste</button>
@@ -304,37 +327,87 @@ function refreshAccountModal() {
   if (modalOpen && account && $("modalBody").querySelector('[data-act="logout"]')) $("modalBody").innerHTML = accountHTML();
 }
 
+/* ---------- Lieblings-Brainrot ---------- */
+function favPickerHTML() {
+  const known = SPECIES.filter(sp => S.index[sp.id] && S.index[sp.id].some(Boolean));
+  if (!known.length) return "";
+  return `<h3>Lieblings-Brainrot</h3><p class="statsline">Steht auf der Bestenliste neben deinem Namen.</p><div class="favgrid">` +
+    known.map(sp => `<button class="${favId() === sp.id ? "on" : ""}" data-fav="${sp.id}" title="${sp.name}" aria-label="${sp.name}"><img src="${sp.img}" alt=""></button>`).join("") + `</div>`;
+}
+
 /* ---------- Bestenliste ---------- */
-async function openBoard() {
+let boardTab = "week", boardRows = [];
+const BOARD_COLS = "user_id, username, earned, rebirths, discovered";
+async function openBoard(tab) {
+  if (typeof tab === "string") boardTab = tab;
   if (!ONLINE_READY) { openAccount(); return; }
   openModal(`<h2>🏆 Bestenliste</h2><p class="statsline">Lädt …</p>`);
   if (account) await cloudSave(true);
-  const { data, error } = await sb.from("leaderboard")
-    .select("user_id, username, earned, rebirths, discovered")
-    .order("earned", { ascending: false }).limit(50);
-  if (!modalOpen) return;
+  const asked = boardTab;
+  const query = () => {
+    let q = sb.from("leaderboard").select(serverHasProfiles ? BOARD_COLS + ", fav, base, week_start, week_earned" : BOARD_COLS);
+    if (serverHasProfiles && asked === "week") q = q.eq("week_start", weekStart()).gt("week_earned", 0).order("week_earned", { ascending: false });
+    else q = q.order("earned", { ascending: false });
+    return q.limit(50);
+  };
+  let { data, error } = await query();
+  if (serverHasProfiles && isMissingColumn(error)) { serverHasProfiles = false; ({ data, error } = await query()); }
+  if (!modalOpen || boardTab !== asked) return;
   if (error) { $("modalBody").innerHTML = `<h2>🏆 Bestenliste</h2><p class="err">⚠️ ${esc(germanAuthError(error))}</p>`; return; }
+  boardRows = data;
+  const weekly = serverHasProfiles && asked === "week", col = weekly ? "week_earned" : "earned";
 
   let ownRank = "";
-  if (account && !data.some(r => r.user_id === account.id)) {
+  if (account && !weekly && !data.some(r => r.user_id === account.id)) {
     const mine = Math.floor(S.stats.earned || 0);
     const { count } = await sb.from("leaderboard").select("user_id", { count: "exact", head: true }).gt("earned", mine);
     if (typeof count === "number") ownRank = `<p class="statsline">Dein Platz: <b>${count + 1}</b> mit ₤ ${fmt(mine)}</p>`;
   }
   const medal = i => ["🥇", "🥈", "🥉"][i] || String(i + 1);
-  const rows = data.map((r, i) => `<tr class="${account && r.user_id === account.id ? "me" : ""}">
-      <td class="rk">${medal(i)}</td><td class="nm">${esc(r.username)}</td>
-      <td class="num">₤ ${fmt(r.earned)}</td><td class="num">${r.rebirths}</td><td class="num">${r.discovered}/${SPECIES.length}</td></tr>`).join("");
-  $("modalBody").innerHTML = `<h2>🏆 Bestenliste</h2>
-    <p class="statsline">Gewertet wird, wie viele Lire du insgesamt verdient hast – auch über Rebirths hinweg.</p>
-    ${data.length ? `<div class="boardwrap"><table class="board"><thead><tr><th>#</th><th>Name</th><th>Verdient</th><th>♻️</th><th>📖</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>Noch niemand auf der Liste – sei der Erste!</p>`}
+  const rows = data.map((r, i) => `<tr class="${account && r.user_id === account.id ? "me" : ""}" data-profile="${i}">
+      <td class="rk">${medal(i)}</td>
+      <td class="nm">${r.fav && SP[r.fav] ? `<img class="fav" src="${SP[r.fav].img}" alt="">` : ""}<button>${esc(r.username)}</button></td>
+      <td class="num">₤ ${fmt(r[col])}</td><td class="num">${Number(r.rebirths) || 0}</td></tr>`).join("");
+  const tabs = serverHasProfiles ? `<div class="tabs"><button class="tab ${weekly ? "on" : ""}" data-board="week">Diese Woche</button><button class="tab ${weekly ? "" : "on"}" data-board="all">Ewig</button></div>` : "";
+  $("modalBody").innerHTML = `<h2>🏆 Bestenliste</h2>${tabs}
+    <p class="statsline">${weekly ? "Lire, die seit Montag verdient wurden. Jede Woche geht es bei null los." : "Alle jemals verdienten Lire, auch über Rebirths hinweg."} Tippe auf einen Namen, um die Basis zu besuchen.</p>
+    ${data.length ? `<div class="boardwrap"><table class="board"><thead><tr><th>#</th><th>Name</th><th class="num">Verdient</th><th class="num">Rebirths</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>Diese Woche hat noch niemand Punkte. Sei der Erste!</p>`}
     ${ownRank}
-    ${account ? "" : `<p><button class="buybtn" data-act="account">👤 Anmelden und mitmachen</button></p>`}`;
+    ${account ? "" : `<p><button class="buybtn" data-act="account">Anmelden und mitmachen</button></p>`}`;
+}
+
+/* ---------- Profil: Basis eines anderen Spielers ansehen ---------- */
+function openProfile(i) {
+  const r = boardRows[i];
+  if (!r) return;
+  // Daten stammen von anderen Spielern: nur bekannte Figuren und gültige Werte anzeigen
+  const base = (Array.isArray(r.base) ? r.base : []).slice(0, 12)
+    .filter(b => b && SP[b.id] && MUTATIONS[b.mut] && b.lvl >= 1 && b.lvl <= MAX_LVL)
+    .map(b => ({ id: b.id, mut: Number(b.mut), lvl: Math.floor(b.lvl) }));
+  const cards = base.map((b, k) => {
+    const sp = SP[b.id];
+    return `<div class="slot r-${RARITIES[sp.r].id}">${creatureHTML(sp, b.mut, "small", k)}<div class="sname">${sp.name}</div><div class="slvl">${"★".repeat(b.lvl)}</div></div>`;
+  }).join("");
+  $("modalBody").innerHTML = `<h2>${esc(r.username)}</h2>
+    <div class="profile">${r.fav && SP[r.fav] ? `<img src="${SP[r.fav].img}" alt="${SP[r.fav].name}">` : ""}
+      <dl><dt>Insgesamt verdient</dt><dd>₤ ${fmt(r.earned)}</dd>
+      ${r.week_start === weekStart() ? `<dt>Diese Woche</dt><dd>₤ ${fmt(r.week_earned)}</dd>` : ""}
+      <dt>Rebirths</dt><dd>${Number(r.rebirths) || 0}</dd><dt>Entdeckt</dt><dd>${Number(r.discovered) || 0}/${SPECIES.length}</dd></dl></div>
+    <h3>Basis</h3>${cards ? `<div class="visit">${cards}</div>` : `<p class="statsline">Hier steht noch nichts.</p>`}
+    <p><button class="smallbtn" data-act="board">Zurück zur Bestenliste</button></p>`;
 }
 
 /* ---------- Ereignisse ---------- */
 $("btnAccount").addEventListener("click", openAccount);
-$("btnBoard").addEventListener("click", openBoard);
+$("btnBoard").addEventListener("click", () => openBoard());
+$("modal").addEventListener("click", e => {
+  const t = e.target.closest("[data-board]");
+  if (t) { openBoard(t.dataset.board); return; }
+  const r = e.target.closest("[data-profile]");
+  if (r) { openProfile(Number(r.dataset.profile)); return; }
+  const f = e.target.closest("[data-fav]");
+  if (f) { S.fav = f.dataset.fav; save(); refreshAccountModal(); cloudSave(true); }
+});
 
 $("modal").addEventListener("click", async e => {
   const b = e.target.closest("[data-act]");

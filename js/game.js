@@ -440,13 +440,24 @@ function log(msg) {
   }
 }
 
+// Ansagen erscheinen nacheinander; Warnungen (Diebe) drängeln sich vor
+const announceQueue = [];
 let announceTimer = null;
 function announce(text, cls = "") {
+  if (cls === "bad") { announceQueue.length = 0; showAnnounce({ text, cls }); return; }
+  if (announceTimer) { if (announceQueue.length < 4) announceQueue.push({ text, cls }); return; }
+  showAnnounce({ text, cls });
+}
+function showAnnounce({ text, cls }) {
   const a = $("announce");
   a.textContent = text;
   a.className = "announce show " + cls;
   clearTimeout(announceTimer);
-  announceTimer = setTimeout(() => { a.className = "announce"; }, 3000);
+  announceTimer = setTimeout(() => {
+    announceTimer = null;
+    const next = announceQueue.shift();
+    if (next) showAnnounce(next); else a.className = "announce";
+  }, announceQueue.length ? 1700 : 2600);
 }
 
 function floatText(text, x, y, cls = "") {
@@ -1465,7 +1476,6 @@ function setPaused(p, reason = "") {
   if (paused && dragFrom !== null) { press = null; cleanupDrag(); }
   document.body.classList.toggle("paused", paused);
   $("pauseOverlay").classList.toggle("hidden", !paused);
-  $("btnPause").textContent = paused ? "▶️" : "⏸️";
   $("btnPause").title = paused ? "Weiter (P)" : "Pause (P)";
   if (paused) {
     if ("speechSynthesis" in window) speechSynthesis.cancel();
@@ -1619,7 +1629,6 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     log("💾 Spielstand geladen.");
   } else {
     log("🎬 Neues Spiel gestartet – kaufe deinen ersten Brainrot!");
-    openHelp();
   }
 
   last = performance.now();

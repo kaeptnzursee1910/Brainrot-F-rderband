@@ -1,0 +1,6 @@
+{
+  "name": "brainrot-fliessband",
+  "private": true,
+  "scripts": { "test": "node tests/run.js", "balance": "node tests/balance.js" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

@@ -33,7 +33,7 @@ Danach startet das Spiel im Vollbild mit eigenem Icon und funktioniert auch **of
 | Konto / Bestenliste | 👤 / 🏆 | – |
 
 ## Funktionen
-- 27 Brainrot-Arten in 7 Seltenheiten, Mutationen (Gold ×2, Diamant ×4, Regenbogen ×10)
+- 27 Brainrot-Arten in 7 Seltenheiten (plus zwei Weihnachts-Figuren vom 1.12. bis 6.1.), Mutationen (Gold ×2, Diamant ×4, Regenbogen ×10)
 - Fusion bis ★★★★★, Upgrades (Glück, Plätze, Fließband-Turbo, Alarmanlage), Rebirth
 - Zufällige Ereignisse, Brainrot-Index mit Dauerbonus; geht der Bildschirm aus oder läuft die App im Hintergrund, pausiert das Spiel automatisch (keine Diebe); dafür gibt es Offline-Einnahmen (50 %, max. 2 h)
 - Hintergrundmusik (eigene Tarantella, live im Browser erzeugt – keine Musikdateien), Soundeffekte, italienische/russische Sprachausgabe, Vibration (Android)
@@ -94,6 +94,21 @@ Falls Supabase beim Registrieren die interne Adresse ablehnt („email invalid�
 - Da das Spiel komplett im Browser läuft, könnten technisch versierte Spieler ihre Punkte fälschen.
   Unpassende Einträge kann der Admin in Supabase im *Table Editor* (Tabelle `leaderboard`) löschen.
 
+### Wochen-Bestenliste und Profile nachrüsten
+Wer die Datenbank vor dem Weihnachts-Update eingerichtet hat, führt einmal
+[`supabase/update-woche-profil.sql`](supabase/update-woche-profil.sql) im SQL Editor aus.
+Ohne das Update läuft das Spiel weiter, zeigt aber nur die ewige Bestenliste.
+
+## Ziele, Ereignisse, Tiefe
+- 27 Erfolge, täglich 3 Aufgaben, 7-Tage-Belohnung, Rebirth-Shop mit dauerhaften Boni
+- Boss-Dieb (bis zu drei Ziele), Abwehrturm, Fusions- und Einkaufs-Roboter, Fähigkeiten einzelner Figuren
+- Weihnachts-Event: Schnee, Glocken, zwei Figuren, eigene Mutation (×6)
+
+## Tests
+`npm install`, dann `npm test` (spielt die wichtigsten Abläufe im echten Browser durch) und
+`npm run balance` (simuliert, wie lange man bis zu den Rebirths braucht). Auf GitHub laufen die Tests
+bei jedem Pull Request automatisch.
+
 ## Figuren-Bilder
 Jede Figur hat ein eigenes, selbst gezeichnetes Bild in `img/characters/<id>.svg`
 (z. B. `tralalero.svg`, `tung.svg`, `spaghettosauro.svg`).
@@ -115,6 +130,11 @@ eintragen), damit installierte Apps die neuen Bilder laden.
 index.html            Seite
 css/style.css         Aussehen (responsiv für Handy, Tablet, Desktop)
 js/game.js            Spiellogik
+css/theme.css         Farben, Schrift, Aussehen
+js/tutorial.js        Einführung für neue Spieler
+js/progress.js        Erfolge, Aufgaben, Tagesbelohnung, Rebirth-Shop
+js/season.js          Weihnachts-Event
+tests/                automatische Tests und Balancing
 js/online.js          Konto, Speichern im Konto, Bestenliste (Supabase)
 js/vendor/            supabase-js 2.45.4 (MIT-Lizenz)
 config.js             Zugangsdaten für Supabase (leer = nur lokal)
@@ -122,8 +142,9 @@ supabase/schema.sql   Datenbank-Tabellen und Zugriffsregeln
 manifest.webmanifest  App-Manifest (installierbar)
 sw.js                 Service Worker (offline) – bei Änderungen CACHE-Version erhöhen
 icons/                App-Icons
-img/characters/       Bilder der 27 Figuren
+img/characters/       Bilder der Figuren
 ```
 
 ---
 Fan-Projekt zum Spaß · Figurennamen stammen aus Internet-Memes (Italian/Soviet Brainrot) · keine kommerzielle Nutzung.
+Schriften: Lilita One, Nunito (SIL OFL). Symbole: Lucide (ISC).

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Brainrot-Fließband</title>
 <meta name="description" content="Kaufen · Fusionieren · Verteidigen – ein Idle-Spiel für Handy, iPad und Browser.">
-<meta name="theme-color" content="#1a0b2e">
+<meta name="theme-color" content="#0f2027">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +14,9 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
 <div id="loader" class="loader">
@@ -33,16 +35,16 @@
     <div class="stat"><small>Einkommen</small><b id="income">0/s</b></div>
     <div class="stat"><small>Multiplikator</small><b id="mult">x1</b></div>
   </div>
-  <div class="tbtns">
-    <button id="btnInstall" class="hidden" title="Als App installieren">📲</button>
-    <button id="btnAccount" title="Anmelden / Konto erstellen">👤<span class="lbl"> Anmelden</span></button>
-    <button id="btnBoard" title="Bestenliste">🏆</button>
-    <button id="btnGoals" title="Ziele: Aufgaben, Erfolge, Tagesbelohnung">🎯</button>
-    <button id="btnPause" title="Pause (P)">⏸️</button>
-    <button id="btnIndex" title="Brainrot-Index (I)">📖<span class="lbl"> Index</span></button>
-    <button id="btnSettings" title="Einstellungen: Musik, Effekte, Stimme">⚙️</button>
-    <button id="btnHelp" title="Anleitung">❓</button>
-  </div>
+  <nav class="tbtns" aria-label="Menü">
+    <button id="btnInstall" class="hidden" title="Als App installieren"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></svg><span class="lbl">App</span></button>
+    <button id="btnAccount" title="Anmelden / Konto erstellen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></svg><span class="lbl">Konto</span></button>
+    <button id="btnBoard" title="Bestenliste"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /> <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /> <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /> <path d="M4 22h16" /> <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /> <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /></svg><span class="lbl">Rang</span></button>
+    <button id="btnGoals" title="Ziele: Aufgaben, Erfolge, Tagesbelohnung"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" /></svg><span class="lbl">Ziele</span></button>
+    <button id="btnIndex" title="Brainrot-Index (I)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></svg><span class="lbl">Index</span></button>
+    <button id="btnPause" title="Pause (P)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /></svg><span class="lbl">Pause</span></button>
+    <button id="btnSettings" title="Einstellungen: Musik, Effekte, Stimme"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></svg><span class="lbl">Optionen</span></button>
+    <button id="btnHelp" title="Anleitung"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></svg><span class="lbl">Hilfe</span></button>
+  </nav>
 </header>
 
 <section class="beltwrap">
@@ -50,7 +52,9 @@
     <span>🛒 Fließband – <span class="tapword">tippe</span> auf einen Brainrot, um ihn zu kaufen</span>
     <span id="eventBar" class="eventbar hidden"></span>
   </div>
+  <div class="awning" aria-hidden="true"></div>
   <div class="belt" id="belt"></div>
+  <div class="rollers" aria-hidden="true"></div>
 </section>
 
 <main class="main">
@@ -59,7 +63,7 @@
       <h2>🏰 Basis <span id="slotInfo"></span></h2>
       <div class="headbtns">
         <button class="smallbtn lockbtn" id="btnLock" title="Basis sperren (L)">🔒 Sperren</button>
-        <button class="smallbtn" id="btnMerge" title="Alle passenden Paare fusionieren (F)">⚡ Auto-Fusion</button>
+        <button class="smallbtn" id="btnMerge" title="Alle passenden Paare fusionieren (F)">⚡ Fusion</button>
         <div id="sellZone" class="sellzone">💰 Verkaufen</div>
       </div>
     </div>
@@ -95,6 +99,7 @@
 <script src="config.js"></script>
 <script src="js/vendor/supabase-2.45.4.min.js"></script>
 <script src="js/game.js"></script>
+<script src="js/tutorial.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/season.js"></script>
 <script src="js/online.js"></script>

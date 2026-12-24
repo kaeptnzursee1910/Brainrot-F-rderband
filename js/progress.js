@@ -200,7 +200,7 @@ function goalsHTML() {
   return `<h2>🎯 Ziele</h2>${tabs}
     <p class="statsline">Neue Aufgaben in etwa ${left} ${left === 1 ? "Stunde" : "Stunden"}. Alle drei geschafft: <b>+1 Rebirth-Punkt</b>.</p>
     <div class="questlist">${qs}</div>
-    ${pendingLogin() ? `<p><button class="bigbtn" data-goal="openlogin">📅 Tagesbelohnung abholen</button></p>` : `<p class="statsline">📅 Tagesbelohnung für heute abgeholt · Serie: ${S.login ? S.login.streak : 0} Tage</p>`}`;
+    ${pendingLogin() ? `<p><button class="bigbtn" data-goal="openlogin">📅 Tagesbelohnung abholen</button></p>` : `<p class="statsline">📅 Tagesbelohnung für heute abgeholt · Serie: ${S.login.streak} ${S.login.streak === 1 ? "Tag" : "Tage"}</p>`}`;
 }
 function openGoals(tab) { if (tab) goalsTab = tab; openModal(goalsHTML()); }
 function refreshGoals() { if (modalOpen && $("modalBody").querySelector(".tabs [data-goaltab]")) $("modalBody").innerHTML = goalsHTML(); }
@@ -276,7 +276,7 @@ on("ready", () => {
   // Tagesbelohnung anbieten, sobald kein anderes Fenster offen ist
   const tryOffer = () => {
     if (!pendingLogin()) return;
-    if (modalOpen || paused || (S.stats.bought || 0) < 1) { setTimeout(tryOffer, 1500); return; }
+    if (modalOpen || paused || tutActive() || (S.stats.bought || 0) < 1) { setTimeout(tryOffer, 1500); return; }
     openDailyReward();
   };
   setTimeout(tryOffer, 1200);
