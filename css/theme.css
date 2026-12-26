@@ -146,3 +146,6 @@ footer{color:var(--muted);opacity:1}
 .tut-skip{background:none;border:0;font:700 14px "Nunito",sans-serif;color:#7a6650;min-height:40px;cursor:pointer}
 .tut-focus{outline:4px solid var(--accent);outline-offset:3px;border-radius:16px}
 @media(max-width:700px){.tut{bottom:calc(76px + var(--sab))}}
+
+/* Schalter für die Roboter in der Upgrade-Liste */
+.robotrow{display:flex;align-items:center;gap:10px;margin-top:6px;font-weight:800;font-size:13px}

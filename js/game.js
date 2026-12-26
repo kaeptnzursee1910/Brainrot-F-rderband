@@ -510,6 +510,10 @@ function toggleSetting(key) {
   emit("setting", key);
   musicUpdate();
   updateToggles();
+  if (key === "autoBuy" || key === "autoFuse") {
+    renderShop();
+    announce(`${key === "autoBuy" ? "🛒 Einkaufs-Roboter" : "🤖 Fusions-Roboter"} ${S[key] ? "eingeschaltet" : "ausgeschaltet"}`, S[key] ? "good" : "event");
+  }
   save();
 }
 
@@ -1046,10 +1050,19 @@ function updateEvents(now) {
 /* =========================================================
    SHOP & REBIRTH
    ========================================================= */
+// Gekaufte Roboter lassen sich direkt in der Upgrade-Liste ein- und ausschalten
+const ROBOT_SWITCH = { buyer: "autoBuy", fuse: "autoFuse" };
+function robotSwitchHTML(k) {
+  const key = ROBOT_SWITCH[k];
+  if (!key || !S.upg[k]) return "";
+  const on = !!S[key];
+  return `<div class="robotrow"><button class="switch${on ? " on" : ""}" data-set="${key}" aria-pressed="${on}" aria-label="${UPGRADES[k].name} ein- oder ausschalten"></button>` +
+    `<span>${on ? "Eingeschaltet" : "Ausgeschaltet"}</span></div>`;
+}
 function renderShop() {
   $("shop").innerHTML = Object.entries(UPGRADES).map(([k, u]) => {
     const l = S.upg[k], max = l >= u.max;
-    return `<div class="up"><div><b>${u.name}</b> <span class="lvl">Stufe ${l}/${u.max}</span><br><small>${max ? "Maximal ausgebaut" : u.desc(l)}</small></div>` +
+    return `<div class="up"><div><b>${u.name}</b> <span class="lvl">Stufe ${l}/${u.max}</span><br><small>${max ? "Maximal ausgebaut" : u.desc(l)}</small>${robotSwitchHTML(k)}</div>` +
       `<button class="buybtn" data-up="${k}" ${max ? "disabled" : ""}>${max ? "MAX" : "₤ " + fmt(u.cost(l))}</button></div>`;
   }).join("");
   renderRebirth();
@@ -1500,6 +1513,8 @@ beltEl.addEventListener("click", e => {
 });
 
 $("shop").addEventListener("click", e => {
+  const sw = e.target.closest("[data-set]");
+  if (sw) { toggleSetting(sw.dataset.set); return; }
   const b = e.target.closest(".buybtn");
   if (b) buyUpgrade(b.dataset.up);
 });
