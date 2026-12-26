@@ -97,6 +97,17 @@ const tests = {
     await p.evaluate(() => closeModal()); await p.tap("#btnRShop"); await p.tap('[data-rshop="slots"]');
     eq(await p.evaluate(() => [S.rp, S.slots.length]), [0, 9]); return p;
   },
+  async "Einkaufs- und Fusions-Roboter lassen sich ein- und ausschalten"() {
+    const p = await open({ money: 1e9, upg: { luck: 0, slots: 0, tempo: 0, alarm: 0, tower: 0, fuse: 1, buyer: 3 }, slots: pad([]) });
+    const fill = () => p.evaluate(() => { rollRarity = () => 3; belt.forEach(x => x.el.remove()); belt = []; spawnBeltItem(20, true); });
+    await p.tap('#shop [data-set="autoBuy"]'); await fill(); await p.waitForTimeout(900);
+    eq(await p.evaluate(() => [S.autoBuy, S.slots.filter(Boolean).length]), [false, 0]);
+    await p.reload(); await p.waitForTimeout(1000); eq(await p.evaluate(() => S.autoBuy), false);
+    await p.tap('#shop [data-set="autoBuy"]'); await fill(); await p.waitForTimeout(900);
+    ok(await p.evaluate(() => S.autoBuy && S.slots.some(Boolean)));
+    await p.tap('#shop [data-set="autoFuse"]'); eq(await p.evaluate(() => S.autoFuse), false);
+    await p.tap("#btnSettings"); eq(await p.locator('.modal [data-set="autoFuse"].on').count(), 0); return p;
+  },
   async "Weihnachten nur in der Saison"() {
     const roll = () => Array.from({ length: 4000 }, rollMutation).includes(4);
     const w = await open({ slots: pad([b("renna")]) }, { date: "2026-12-24T12:00:00" }); ok(await w.evaluate(roll)); ok(await w.locator(".snow").count());
